@@ -8,6 +8,8 @@ To fill it in, the user can paste two or three paragraphs they wrote and like (a
 
 ## Words and phrases I never use
 
+- Keenswing copy (user, 2026-11-29): nothing negative about the drone. No drift, missing sensors, "only in simulation", "not flown", failed tests. For the drone, the "keep one real complication" rule does not apply: a complication can be about the market or the plan, or there is none. Simulation numbers keep their "in simulation" label, and plans are written as plans.
+
 ## Rhythm and length
 
 ## How I open and how I end

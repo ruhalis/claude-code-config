@@ -106,6 +106,27 @@ scripts/bench.sh                       # does the installed setup behave as clai
 - `install.sh` runs `check-skills.sh` after any install that links skills. It only reports.
 - `bench.sh` checks that the install matches this README: every symlink points into the repo (the optional skills into their projects, never globally), the live settings carry the hooks, the output style, the deny list, the cache TTL and the subagent env and none of the removed plugins, every hook command exists, the status line is local-only and prints one line, the agent frontmatter pins the documented models and effort and no agent may call the advisor, CLAUDE.md and the output style still carry the rules the setup depends on, and the guard hooks decide correctly on synthetic input. `--live` adds nine headless `claude -p` sessions (API cost, a few minutes) in a throwaway repo whose CLAUDE.md holds a sentinel word: the main session and a general-purpose subagent must know it, the main session must know a CLAUDE.md rule and an output-style rule, an Explore subagent must not start, the guard hook must deny `pytest` in the main session and allow it in a subagent, `git clean -fd` must stay blocked under `bypassPermissions`, and `modelUsage` must show sonnet for general-purpose and fast-executor and opus for deep-reasoner. `--keep` leaves the transcripts and the hook-input log for inspection. Run it after an install or a settings change.
 
+### Sources
+
+Where every skill and plugin came from, to check for updates. Pins live in `.gitmodules` plus the submodule commit, and in the `ref` of each `extraKnownMarketplaces` entry in `settings.json`; how each one updates is in [Plugin updates](#plugin-updates) and the two submodule paragraphs above.
+
+| What | Source | Pinned by |
+| --- | --- | --- |
+| `anatomy` | https://github.com/wheresryan22/anatomy | submodule commit |
+| Emil Kowalski's 20 skills (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-emil`, `ask-sonner`, `break-ui`, `choreograph`, `emil-design-eng`, `find-animation-opportunities`, `gestures`, `improve-animations`, `learn-taste`, `mobile-native`, `pick-ui-library`, `prototype`, `remove-animations`, `review-animations`, `write-swift`) | https://github.com/emilkowalski/skills | submodule commit |
+| `claude-plugins-official`: clangd-lsp, pyright-lsp, frontend-design, skill-creator, claude-md-management, nvidia-skills, session-report, desktop-commander | https://github.com/anthropics/claude-plugins-official | none (auto-update) |
+| `knowledge-work-plugins`: data, design, engineering, pdf-viewer, enterprise-search, finance, legal, marketing, operations, product-management, productivity | https://github.com/anthropics/knowledge-work-plugins | none (auto-update) |
+| `anthropic-agent-skills`: document-skills (docx, pdf, pptx, xlsx) | https://github.com/anthropics/skills | none (auto-update) |
+| `cloudflare` | https://github.com/cloudflare/skills (setup prompt: https://developers.cloudflare.com/agent-setup/prompt.md) | `ref` SHA |
+| `impeccable` | https://github.com/pbakaus/impeccable | `ref` SHA |
+| `taste-skill` | https://github.com/Leonxlnx/taste-skill | `ref` SHA |
+| `text-to-cad` (marketplace `earthtojake`) | https://github.com/earthtojake/text-to-cad, installer https://texttocad.dev/install.sh | moving `ref: latest`, plus its own updater |
+| `runpod` | https://github.com/runpod/runpod-plugins-official | not in `settings.json`: installed by hand on the Mac only, so a fresh machine needs `claude plugin marketplace add runpod/runpod-plugins-official` and `claude plugin install runpod@runpod` |
+| `chrome-devtools` MCP server | https://www.npmjs.com/package/chrome-devtools-mcp | version in the `claude mcp add` command under Plugin updates |
+| `deep-research` | claude.ai skill, downloaded October 2026; no public source | gitignored local copy |
+
+Written here, with no upstream: `esp-idf`, `rl-advisor`, `shopping`, `human-voice`, and the optional `isaac`, `led-animation`, `motor-bench` and `pcb-design`. `isaac` targets Isaac Lab 3.0.0 and Isaac Sim 6.2.0 (https://github.com/isaac-sim/IsaacLab, https://github.com/isaac-sim/IsaacSim), so it needs a pass when either releases.
+
 ### What the skills read from a project
 
 The skills hold workflow and boundaries; project facts live in the project, in `CLAUDE.md` (or `CLAUDE.local.md`) sections with one greppable `key: value` per line. A skill that finds its section missing works the facts out, then offers to write the section.
