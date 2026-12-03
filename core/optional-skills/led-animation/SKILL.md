@@ -119,6 +119,6 @@ Learned on a 64×64 HUB75 panel with 5-bit levels; they hold for any low-bit-dep
 ## Boundaries
 
 - Never change the base state's look unless the user asked for that state by name.
-- Never flash without an explicit ask in the current message (a request to build, fix or debug is not one); the esp-idf skill's flash rule governs. Never commit; recommend the files and message instead.
+- Never flash without an explicit ask in the current message (a request to build, fix or debug is not one); the esp-idf skill's flash rule governs. Commit only when the user asks.
 - Never publish the bench as a new artifact while the existing URL works.
 - Never tune only the C or only the JS, and never widen the parity band to make a change pass.

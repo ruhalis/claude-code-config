@@ -195,18 +195,6 @@
   "subagentPromptCacheTtl": "1h",
   "permissions": {
     "deny": [
-      "Bash(git commit *)",
-      "Bash(git commit)",
-      "Bash(git -C * commit *)",
-      "Bash(git push *)",
-      "Bash(git push)",
-      "Bash(git -C * push *)",
-      "Bash(gh pr create *)",
-      "Bash(git merge *)",
-      "Bash(git rebase *)",
-      "Bash(git cherry-pick *)",
-      "Bash(git revert *)",
-      "Bash(git tag *)",
       "Bash(git add -A *)",
       "Bash(git add --all *)",
       "Bash(git add -u *)",
@@ -266,17 +254,6 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/guard-main-session.sh",
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/guard-git-write.sh",
             "timeout": 10,
             "onFailure": "block"
           }

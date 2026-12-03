@@ -379,10 +379,9 @@ install_claude() {
     done
 
     # hooks, wired in settings.json: the main-session guard (PreToolUse on Bash)
-    # and the git-write guard (PreToolUse on Bash; no commit, push, merge ... for anyone)
     mk "$dir/hooks"
     local h
-    for h in guard-main-session.sh guard-git-write.sh; do
+    for h in guard-main-session.sh; do
         backup "$dir/hooks/$h" claude
         link "$REPO_DIR/adapters/claude/hooks/$h" "$dir/hooks/$h"
         [ "$DRY_RUN" = 1 ] || chmod +x "$REPO_DIR/adapters/claude/hooks/$h"
@@ -392,15 +391,17 @@ install_claude() {
     # onFailure: block, and a missing script would block them all. So a link left
     # from the old install becomes a no-op file; delete it by hand once every
     # session has been restarted.
-    h="$dir/hooks/guard-kicad-edit.sh"
-    if [ -L "$h" ]; then
-        say "retire $h (no-op until sessions restart)"
-        [ "$DRY_RUN" = 1 ] || {
-            printf '#!/bin/sh\n# Retired 2026-11-27 with the KiCad guard; safe to delete once every session has restarted.\nexit 0\n' > "$h.new"
-            chmod +x "$h.new"
-            mv -f "$h.new" "$h"
-        }
-    fi
+    # The git-write guard was removed on 2026-12-03 the same way.
+    for h in "$dir/hooks/guard-kicad-edit.sh" "$dir/hooks/guard-git-write.sh"; do
+        if [ -L "$h" ]; then
+            say "retire $h (no-op until sessions restart)"
+            [ "$DRY_RUN" = 1 ] || {
+                printf '#!/bin/sh\n# Retired hook; safe to delete once every session has restarted.\nexit 0\n' > "$h.new"
+                chmod +x "$h.new"
+                mv -f "$h.new" "$h"
+            }
+        fi
+    done
 
     # clangd wrapper. The clangd-lsp plugin starts the first `clangd` on PATH with
     # a fixed command line, so this one has to come before the system clangd:
