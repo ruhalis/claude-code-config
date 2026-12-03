@@ -4,7 +4,7 @@ These apply to the main session and to every subagent. The main session's own ru
 
 ## Git
 
-Commit and push when the user asks. Stage files with explicit paths (`git add -A`, `.` and `-u` pick up scratch files and secrets, and deny rules block them), check `git diff --cached --stat`, and keep unrelated changes in separate commits. Force pushes, `git reset --hard` and `git clean -f` stay denied.
+Commit and push when the user asks. Stage files with explicit paths (`git add -A`, `.` and `-u` pick up scratch files and secrets, and deny rules block them), check `git diff --cached --stat`, and keep unrelated changes in separate commits. A commit message is one line saying what changed, with no body and no attribution trailers. Don't end a reply with a commit command for the user to run: say what you did in one line. Force pushes, `git reset --hard` and `git clean -f` stay denied.
 
 ## Python
 

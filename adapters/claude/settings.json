@@ -193,6 +193,10 @@
   "skipAutoPermissionPrompt": true,
   "remoteControlAtStartup": true,
   "subagentPromptCacheTtl": "1h",
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
   "permissions": {
     "deny": [
       "Bash(git add -A *)",
