@@ -6,6 +6,16 @@ These apply to the main session and to every subagent. The main session's own ru
 
 Commit and push when the user asks. Stage files with explicit paths (`git add -A`, `.` and `-u` pick up scratch files and secrets, and deny rules block them), check `git diff --cached --stat`, and keep unrelated changes in separate commits. A commit message is one line saying what changed, with no body and no attribution trailers. Don't end a reply with a commit command for the user to run: say what you did in one line. Force pushes, `git reset --hard` and `git clean -f` stay denied.
 
+Git history is what the next session reads to learn what changed and why, so keep it usable:
+
+- Make small commits, one per logical change, not one commit at the end of a long session.
+- A request to commit is not a request to push. Pushing publishes the code, so push only when that push is asked for.
+- When the user says "show the diff first", show `git diff --cached` and wait before committing.
+- If a task ends with uncommitted changes, say so in one line, so they don't pile up across sessions and mix with the next task's diff.
+- Before a risky Bash step on uncommitted work (`sed -i` over many files, `mv`, `rm`, code generation), suggest a commit first. Rewind doesn't undo Bash changes, so a commit is the only way back.
+- For long unattended or risky work, suggest a branch first, so the user can review the whole branch before it goes into `main`.
+- A worktree agent branches from the pushed default branch, so it can't see unpushed or uncommitted work.
+
 ## Python
 
 Use `uv` for all Python (`uv run`, `uv add`, `uvx`, `uv run --with` for a one-off), because each repo keeps one `.venv` at its root and a second environment drifts. Turn a `pip install` step in a skill into `uv run --with`. Toolchains that ship their own Python keep it (ESP-IDF, Isaac Sim and Lab), a repo already on another tool stays on it, and stdlib-only scripts bundled with a skill run with plain `python3`.
