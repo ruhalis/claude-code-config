@@ -330,12 +330,12 @@ skill_checks() {
 # ----------------------------------------------------------------- tools ----
 
 # Run before anything is changed. jq is required outright: the settings merge
-# needs it, and both guard hooks fail closed without it, so a machine without jq
+# needs it, and the guard hook fails closed without it, so a machine without jq
 # would have every Bash call blocked.
 preflight_claude() {
     local dir="$HOME/.claude"
     command -v jq >/dev/null 2>&1 ||
-        die "jq not found. The settings merge needs it, and the guard hooks block every Bash call without it. Install jq (brew install jq) and re-run. Nothing was changed."
+        die "jq not found. The settings merge needs it, and the guard hook blocks every Bash call without it. Install jq (brew install jq) and re-run. Nothing was changed."
     merge_check "$REPO_DIR/adapters/claude/settings.json" "$dir/settings.json" "$JQ_SETTINGS"
     merge_check "$REPO_DIR/adapters/claude/keybindings.json" "$dir/keybindings.json" "$JQ_KEYBINDINGS"
 }
@@ -386,20 +386,17 @@ install_claude() {
         link "$REPO_DIR/adapters/claude/hooks/$h" "$dir/hooks/$h"
         [ "$DRY_RUN" = 1 ] || chmod +x "$REPO_DIR/adapters/claude/hooks/$h"
     done
-    # The KiCad guard was removed on 2026-11-27. A session started before the
-    # settings merge below still calls its path on every Edit, Write and Bash with
-    # onFailure: block, and a missing script would block them all. So a link left
-    # from the old install becomes a no-op file; delete it by hand once every
-    # session has been restarted.
-    # The git-write guard was removed on 2026-12-03 the same way.
+    # Retired hooks: the KiCad guard (removed 2026-11-27) and the git-write guard
+    # (removed 2026-12-03). Earlier installs left a no-op file at each path so that
+    # sessions started on the old settings kept working; every such session has
+    # long since restarted, so the leftovers are deleted. Only this repo's no-op
+    # stub or a link is removed; any other file there is left alone and reported.
     for h in "$dir/hooks/guard-kicad-edit.sh" "$dir/hooks/guard-git-write.sh"; do
-        if [ -L "$h" ]; then
-            say "retire $h (no-op until sessions restart)"
-            [ "$DRY_RUN" = 1 ] || {
-                printf '#!/bin/sh\n# Retired hook; safe to delete once every session has restarted.\nexit 0\n' > "$h.new"
-                chmod +x "$h.new"
-                mv -f "$h.new" "$h"
-            }
+        if [ -L "$h" ] || { [ -f "$h" ] && grep -q '^# Retired hook' "$h"; }; then
+            say "remove retired $h"
+            [ "$DRY_RUN" = 1 ] || rm -f "$h"
+        elif [ -e "$h" ]; then
+            say "leave $h: not the retired stub, check it by hand"
         fi
     done
 
