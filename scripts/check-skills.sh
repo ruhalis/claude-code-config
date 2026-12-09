@@ -39,6 +39,12 @@
 #     core/optional-skills, and the project must be one projects.txt names for it.
 #     A project path to a skill this repo doesn't have is the project's own; skipped.
 #
+# On a full run (no skill names given) the plugin catalog, .claude-plugin/marketplace.json,
+# FAILs on a skill or agent path it lists that does not exist (a skill path must hold
+# SKILL.md), and on a git-tracked skill in core/skills or agent in core/agents that no
+# plugin lists, so a new skill reaches the claude.ai account too. Paths inside a submodule
+# that is not fetched are left to the skill checks above.
+#
 # Exit 1 if anything failed.
 set -euo pipefail
 
@@ -489,6 +495,64 @@ for skill in chosen:
     for level, msg in problems:
         print(f"        {level}: {msg}")
 
+CATALOG = REPO / ".claude-plugin" / "marketplace.json"
+
+
+def tracked(path):
+    """True if git tracks path (a file, a folder with tracked files, a symlink or a submodule)."""
+    out = subprocess.run(["git", "-C", str(REPO), "ls-files", "--", str(path.relative_to(REPO))],
+                         capture_output=True, text=True)
+    return out.returncode == 0 and bool(out.stdout.strip())
+
+
+def check_catalog(subs):
+    """FAIL messages for the plugin catalog: a listed path that is missing, or a tracked
+    skill or agent that no plugin with a "./" source lists."""
+    import json
+    rel = CATALOG.relative_to(REPO)
+    if not CATALOG.is_file():
+        return [f"no {rel}"]
+    try:
+        cat = json.loads(CATALOG.read_text())
+    except ValueError as e:
+        return [f"{rel} does not parse: {e}"]
+    listed = {"skills": set(), "agents": set()}
+    bad = []
+    for entry in cat.get("plugins", []):
+        if entry.get("source") not in ("./", "."):
+            continue
+        for key in listed:
+            vals = entry.get(key, [])
+            for v in [vals] if isinstance(vals, str) else vals:
+                path = REPO / v
+                sub = in_submodule(path, subs)
+                if sub and not subs[sub]:
+                    continue
+                if key == "skills" and not (path / "SKILL.md").is_file():
+                    bad.append(f"{entry.get('name')}: {v} holds no SKILL.md")
+                elif key == "agents" and not (path.is_file() and path.suffix == ".md"):
+                    bad.append(f"{entry.get('name')}: {v} is not an agent .md file")
+                else:
+                    listed[key].add(path.resolve())
+    for skill, root in sorted(global_skills.items()):
+        if tracked(root) and root.exists() and root.resolve() not in listed["skills"]:
+            bad.append(f"core/skills/{skill} is in no plugin; add it to a plugin's skills in {rel}")
+    for agent in sorted((REPO / "core" / "agents").glob("*.md")):
+        if tracked(agent) and agent.resolve() not in listed["agents"]:
+            bad.append(f"core/agents/{agent.name} is in no plugin; add it to a plugin's agents in {rel}")
+    return bad
+
+
+if not args.skills:
+    catalog_bad = check_catalog(subs)
+    if catalog_bad:
+        counts["FAIL"].append("plugin catalog")
+        print(f"{'FAIL':<5} {'plugin catalog':<24} {len(catalog_bad)} problem{'s' if len(catalog_bad) > 1 else ''} in .claude-plugin/marketplace.json")
+        for b in catalog_bad:
+            print(f"        FAIL: {b}")
+    elif not args.quiet:
+        print(f"{'ok':<5} {'plugin catalog':<24} every tracked skill and agent is in a plugin")
+
 refs_note = ""
 if not args.no_refs:
     root = Path(args.refs_root).expanduser()
@@ -512,8 +576,9 @@ needed = sorted({sub for s in chosen for sub in (in_submodule(roots[s], subs),
 if needed:
     print(f"check-skills: {len(needed)} submodule{'s' if len(needed) > 1 else ''} not fetched; run: {FETCH} {' '.join(needed)}")
 
-failed = [s for s in counts["FAIL"] if s != "project refs"]
+failed = [s for s in counts["FAIL"] if s not in ("project refs", "plugin catalog")]
+catalog_note = "; plugin catalog FAIL" if "plugin catalog" in counts["FAIL"] else ""
 print(f"check-skills: {len(chosen)} skill{'' if len(chosen) == 1 else 's'}, {len(counts['ok'])} ok, {len(counts['warn'])} warn, "
-      f"{len(failed)} FAIL{' (' + ', '.join(failed) + ')' if failed else ''}{refs_note}")
+      f"{len(failed)} FAIL{' (' + ', '.join(failed) + ')' if failed else ''}{catalog_note}{refs_note}")
 sys.exit(1 if counts["FAIL"] else 0)
 PY
