@@ -25,6 +25,9 @@
 #     a backticked scripts/, references/, reference/, templates/ or assets/ path
 #     when the skill has that directory, or the first column of a | File | table
 #   - a file a script reads as ${SKILL_DIR}/<file> (the version pins) that is missing
+#   - a skill that is a symlink to nothing, or to a file, or that is (or links into) a
+#     submodule .gitmodules names that is not fetched (an empty folder); such a skill is
+#     not otherwise checked, and the summary names the fix: git submodule update --init
 # and warns, without failing, on __pycache__, *.pyc or .DS_Store inside a skill.
 #
 # Then the skill paths in the *.md files under ~/projects must resolve, since other
@@ -415,7 +418,49 @@ def scan_refs(root, names, optional):
 # ---- main ----
 
 def skill_dirs(base):
-    return {d.name: d for d in base.iterdir() if d.is_dir() and not d.name.startswith(".")} if base.is_dir() else {}
+    """Skill folders, and every symlink beside them, dangling or not: a link that points at
+    nothing is a skill that will not load, so it must reach check_link, not vanish."""
+    if not base.is_dir():
+        return {}
+    return {d.name: d for d in base.iterdir() if (d.is_dir() or d.is_symlink()) and not d.name.startswith(".")}
+
+
+def submodules():
+    """.gitmodules paths -> fetched?  An unfetched submodule is an empty folder (a clone
+    without --recurse-submodules) or none at all (a download of the repo as a zip)."""
+    f = REPO / ".gitmodules"
+    paths = re.findall(r"^\s*path\s*=\s*(.+?)\s*$", f.read_text(), re.M) if f.is_file() else []
+    return {p: (REPO / p).is_dir() and any((REPO / p).iterdir()) for p in paths}
+
+
+def in_submodule(path, subs):
+    """The .gitmodules path that holds path (lexically, so a dangling link resolves too), or None."""
+    target = Path(os.path.normpath(path))
+    for sub in subs:
+        if target == REPO / sub or (REPO / sub) in target.parents:
+            return sub
+    return None
+
+
+FETCH = "git submodule update --init"
+
+
+def check_link(root, subs):
+    """FAIL lines for a skill that is a symlink to nothing or an unfetched submodule, else []."""
+    sub = in_submodule(root, subs)
+    if sub and not subs[sub]:
+        return [("FAIL", f"submodule {sub} is not fetched")]
+    if not root.is_symlink():
+        return []
+    dest = os.readlink(root)
+    sub = in_submodule(root.parent / dest, subs)
+    if sub and not subs[sub]:
+        return [("FAIL", f"links into submodule {sub}, which is not fetched")]
+    if not root.exists():
+        return [("FAIL", f"links to {dest}, which does not exist (delete the link or fix its target)")]
+    if not root.is_dir():
+        return [("FAIL", f"links to {dest}, which is a file, not a skill folder")]
+    return []
 
 
 global_skills, optional_skills = skill_dirs(SKILLS), skill_dirs(OPTIONAL)
@@ -425,9 +470,14 @@ unknown = [s for s in chosen if s not in roots]
 if unknown:
     sys.exit(f"check-skills: no core/skills/{unknown[0]} or core/optional-skills/{unknown[0]}")
 
+subs = submodules()
 counts = {"ok": [], "warn": [], "FAIL": []}
 for skill in chosen:
-    status, summary, problems = check_skill(skill, roots[skill])
+    problems = check_link(roots[skill], subs)
+    if problems:
+        status, summary = "FAIL", "not checked"
+    else:
+        status, summary, problems = check_skill(skill, roots[skill])
     if skill in global_skills and skill in optional_skills:
         problems.append(("FAIL", "in both core/skills and core/optional-skills"))
         status = "FAIL"
@@ -454,6 +504,13 @@ if not args.no_refs:
         elif not args.quiet:
             print(f"{'ok':<5} {'project refs':<24} {ok} skill paths in {nfiles} files under {tilde(root)} resolve")
         refs_note = f"; project refs {'FAIL' if bad else 'ok'}"
+
+# name each unfetched submodule a chosen skill needs once, with the fix, rather than per skill
+needed = sorted({sub for s in chosen for sub in (in_submodule(roots[s], subs),
+                 in_submodule(roots[s].parent / os.readlink(roots[s]), subs) if roots[s].is_symlink() else None)
+                 if sub and not subs[sub]})
+if needed:
+    print(f"check-skills: {len(needed)} submodule{'s' if len(needed) > 1 else ''} not fetched; run: {FETCH} {' '.join(needed)}")
 
 failed = [s for s in counts["FAIL"] if s != "project refs"]
 print(f"check-skills: {len(chosen)} skill{'' if len(chosen) == 1 else 's'}, {len(counts['ok'])} ok, {len(counts['warn'])} warn, "
