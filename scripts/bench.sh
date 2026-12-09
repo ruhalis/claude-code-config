@@ -175,6 +175,8 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '.hooks.PreToolUse[]? | select(.matcher=="Bash") | .hooks[] | select(.command|test("guard-main-session.sh")) | select(.onFailure=="block")' "$f"
     check "$tag: no hook runs the removed guard-git-write.sh" jq -e '[.. | .command? // empty | strings | select(test("guard-git-write"))] | length == 0' "$f"
     check "$tag: no hook runs the removed guard-kicad-edit.sh" jq -e '[.. | .command? // empty | strings | select(test("guard-kicad-edit"))] | length == 0' "$f"
+    check "$tag: permissions.deny covers plain git clean -f in any flag order" \
+        jq -e '.permissions.deny as $d | ["Bash(git clean -f)","Bash(git clean -f *)","Bash(git clean -*f*)","Bash(git -C * clean -*f*)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: permissions.deny covers force push, reset --hard, clean -fd, rm -rf / and the sweeping git add forms" \
         jq -e '.permissions.deny as $d | ["Bash(git push --force *)","Bash(git reset --hard *)","Bash(git clean -fd *)","Bash(rm -rf /)","Bash(git add -A *)","Bash(git add --all *)","Bash(git add -u *)","Bash(git add --update *)","Bash(git add .)","Bash(git add . *)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: permissions.deny no longer blocks commit or plain push" \
