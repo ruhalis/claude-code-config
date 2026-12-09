@@ -26,7 +26,7 @@ cd ~/projects/claude-code-config
 core/                  source of truth: agents and skills
   agents/*.md            the specialists, in Claude's format
   skills/*/              global SKILL.md skills: esp-idf, rl-advisor, shopping, human-voice, anatomy, deep-research, and Emil Kowalski's 20 design and animation skills (symlinks into vendor/)
-  skills/anatomy/        submodule: wheresryan22/anatomy, pinned (Claude Code only)
+  skills/anatomy/        submodule: wheresryan22/anatomy, pinned
   skills/deep-research/  gitignored local copy (see below)
   vendor/emilkowalski-skills/  submodule: emilkowalski/skills, pinned; each of its skills/<name> is linked as core/skills/<name>
   skills/shopping/       read-only personal shopper for Kazakhstan: store reads (scripts/listing.py), landed cost in KZT, Artifact comparison pages (written for Claude Code: uses Agent and Artifact)
@@ -35,6 +35,8 @@ core/                  source of truth: agents and skills
   optional-skills/projects.txt   which project directories each optional skill is linked into
 adapters/
   claude/                CLAUDE.md + output-styles/ + statusline.sh + settings.json + keybindings.json + hooks/ + mods/ + bin/clangd
+  claude-ai/             project-instructions.md: the CLAUDE.md rules rewritten for Claude Projects cloud threads, pasted by hand
+.claude-plugin/marketplace.json   the "ruhalis" plugin marketplace that puts core/ skills and agents on the claude.ai account
   vscode/                extensions.txt — extension IDs to install; settings.json — user settings (merged)
 scripts/               bench.sh, check-skills.sh, cleanup.sh
 ```
@@ -92,18 +94,18 @@ The claude.ai plugins are installed from their public marketplaces instead of ac
 
 **Optional skills** are the ones only one or two projects use, so they stay out of every other session's skill listing. `core/optional-skills/projects.txt` names each one and its project directories, one line per skill (`isaac ~/projects/aquila ~/projects/berkley`). `./install.sh skills` (or any `claude` install) links each into `<project>/.claude/skills/<name>`, skips a project that is not on the machine, and adds the link to that project's `.git/info/exclude`, since the link holds this machine's path and is not for committing. It then removes every link into `core/optional-skills/` that `projects.txt` does not name, along with its exclude line: it looks in each mapped project and in the folders beside it, and never touches a real directory, a file or a link that points anywhere else. `--dry-run` lists what it would remove, and `scripts/bench.sh` fails while such a link remains. Claude Code loads a project skill only in sessions under that project. To move a skill between global and optional, move its folder, edit `projects.txt`, and re-run `./install.sh skills`; references to `~/.claude/skills/<name>/` in other repos then need the project path (`check-skills.sh` names them).
 
-These skills are for Claude Code only. `settings.json` sets `syncClaudeAiSkills: false` and `syncClaudeAiPlugins: false`, so no skill or plugin from the claude.ai account loads into Claude Code, and nothing here is uploaded there: the Claude app (Chat and Cowork) keeps its own set. Old downloads from before the switch may still sit in `~/.claude/skills/.trash/` and `~/.claude/plugins/.trash/`; Claude Code does not load them.
+Local Claude Code gets these skills from the symlinks. `settings.json` sets `syncClaudeAiSkills: false` and `syncClaudeAiPlugins: false`, so no skill or plugin from the claude.ai account loads into Claude Code. The account gets the same files another way, as plugins from this repo's marketplace: see [Claude Projects and chat](#claude-projects-and-chat). Old downloads from before the switch may still sit in `~/.claude/skills/.trash/` and `~/.claude/plugins/.trash/`; Claude Code does not load them.
 
 ```bash
 scripts/check-skills.sh                # lint every skill; exit 1 on any FAIL
 scripts/bench.sh                       # does the installed setup behave as claimed; --live adds claude -p runs
 ```
 
-`core/skills/anatomy` is the exception: a submodule pinned to an upstream commit (40 MB, needs Node 20.10+ and Chrome), so it is Claude Code only. Don't edit it in place; update it with `git -C core/skills/anatomy fetch && git -C core/skills/anatomy checkout <commit>`, then commit the new pin.
+`core/skills/anatomy` is the exception: a submodule pinned to an upstream commit (40 MB, needs Node 20.10+ and Chrome to build and audit a figure). Don't edit it in place; update it with `git -C core/skills/anatomy fetch && git -C core/skills/anatomy checkout <commit>`, then commit the new pin.
 
-`core/vendor/emilkowalski-skills` is the second submodule, Emil Kowalski's design-engineering skills, pinned the same way and updated with the same two commands on its path. `core/skills/<name>` for each of its skills is a relative symlink into its `skills/` folder, so `install.sh` links them like any other skill; when an update adds or removes a skill, add or delete its symlink. Five of them (`ask-emil`, `learn-taste`, `pick-ui-library`, `prototype`, `review-animations`) set `disable-model-invocation: true` and load only when you type `/<name>`.
+`core/vendor/emilkowalski-skills` is the second submodule, Emil Kowalski's design-engineering skills, pinned the same way and updated with the same two commands on its path. `core/skills/<name>` for each of its skills is a relative symlink into its `skills/` folder, so `install.sh` links them like any other skill; when an update adds or removes a skill, add or delete its symlink. Five of them (`ask-emil`, `learn-taste`, `pick-ui-library`, `prototype`, `review-animations`) set `disable-model-invocation: true` and load only when you type `/<name>`. When an update adds or removes a skill, also add or remove its path in the `emil-design` entry of `.claude-plugin/marketplace.json`; `check-skills.sh` fails until the two agree.
 
-- `check-skills.sh` needs only bash and python3. It lints `core/skills/` and `core/optional-skills/` alike: it fails a skill whose frontmatter breaks the Agent Skills spec (a key outside `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` and Claude Code's `disable-model-invocation`; `name` not the directory name; `description` over 1024 characters; `compatibility` over 500; a non-string `metadata` value), a script that does not parse or whose `--help` breaks, a bundled path `SKILL.md` names that does not exist, a missing version-pin file, or a skill that is a symlink to nothing (or to a file) or sits in a submodule that was never fetched; for the last it prints the `git submodule update --init` line to run. It warns about `__pycache__` and `.DS_Store`. Last it checks the skill paths in the Markdown under `~/projects` (this repo's dated `reports/` and `research_notes/` excepted), because other repos call the bundled scripts by those paths: `~/.claude/skills/<name>/<path>` must resolve in `core/skills/`, a global path to an optional skill fails with where the skill lives now, and `.claude/skills/<name>/<path>` to an optional skill must resolve and sit in a project `projects.txt` names for it. The header of the script lists every rule.
+- `check-skills.sh` needs only bash and python3. It lints `core/skills/` and `core/optional-skills/` alike: it fails a skill whose frontmatter breaks the Agent Skills spec (a key outside `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` and Claude Code's `disable-model-invocation`; `name` not the directory name; `description` over 1024 characters; `compatibility` over 500; a non-string `metadata` value), a script that does not parse or whose `--help` breaks, a bundled path `SKILL.md` names that does not exist, a missing version-pin file, or a skill that is a symlink to nothing (or to a file) or sits in a submodule that was never fetched; for the last it prints the `git submodule update --init` line to run. It warns about `__pycache__` and `.DS_Store`. Last it checks the skill paths in the Markdown under `~/projects` (this repo's dated `reports/` and `research_notes/` excepted), because other repos call the bundled scripts by those paths: `~/.claude/skills/<name>/<path>` must resolve in `core/skills/`, a global path to an optional skill fails with where the skill lives now, and `.claude/skills/<name>/<path>` to an optional skill must resolve and sit in a project `projects.txt` names for it. On a full run it also checks the plugin catalog, `.claude-plugin/marketplace.json`: every skill and agent path it lists must exist, and every git-tracked skill in `core/skills/` and agent in `core/agents/` must be in a plugin. The header of the script lists every rule.
 - `install.sh` runs `check-skills.sh` after any install that links skills. It only reports.
 - `bench.sh` checks that the install matches this README: every symlink points into the repo (the optional skills into their projects, never globally), the live settings carry the hooks, the output style, the deny list, the cache TTL and the subagent env and none of the removed plugins, every hook command exists, the status line is local-only and prints one line, the agent frontmatter pins the documented models and effort and no agent may call the advisor, CLAUDE.md and the output style still carry the rules the setup depends on, and the guard hook decides correctly on synthetic input, and the retired hook stubs are gone. `--live` adds nine headless `claude -p` sessions (API cost, a few minutes) in a throwaway repo whose CLAUDE.md holds a sentinel word: the main session and a general-purpose subagent must know it, the main session must know a CLAUDE.md rule and an output-style rule, an Explore subagent must not start, the guard hook must deny `pytest` in the main session and allow it in a subagent, `git clean -fd` must stay blocked under `bypassPermissions`, and `modelUsage` must show sonnet for general-purpose and fast-executor and opus for deep-reasoner. `--keep` leaves the transcripts and the hook-input log for inspection. Run it after an install or a settings change.
 
@@ -140,6 +142,37 @@ The skills hold workflow and boundaries; project facts live in the project, in `
 | `## Experiments` | rl-advisor | `log:`, `run-id:`, `runs:`, `metric:`, `eval:`, `framework:` |
 
 Keep `## Boards` short and first: esp-idf reads a fixed 12 lines after its heading. A flash or reset of a board wired to ESCs or drivers follows motor-bench as well as esp-idf. led-animation reads the free-form `CLAUDE.md` section on the renderer and the host tooling's README instead; isaac reads the project's `CLAUDE.md` first, which wins over its own version table. rl-advisor keeps a run's record where the project keeps it: a ledger for the moving state and a digest for the durable facts, found through `## Experiments` or a grep, else an entry in the template of `references/isaac-lab-log.md`.
+
+## Claude Projects and chat
+
+Claude reads its setup from two places, and each app reads one of them:
+
+| | Reads | Gets from this repo |
+| :- | :- | :- |
+| Local Claude Code: terminal, IDE, the desktop app's Code tab, and a Projects thread run on the Mac ("Work locally") | `~/.claude` and plugins installed on the machine | everything `install.sh` links and merges |
+| Claude Projects cloud threads | the claude.ai account's plugins, skills and connectors; each project repository's `CLAUDE.md` and `.claude/skills`, `agents` and `commands`; project instructions and memory | the `ruhalis` marketplace plugins and the pasted project instructions |
+| Chat and Cowork in the Claude app | the claude.ai account | the `ruhalis` marketplace plugins (chat loads their skills, Cowork also their agents) |
+
+A cloud thread doesn't read `~/.claude` or a repository's `.claude/settings.json` hooks, permission rules and `env`, and it has no locally installed plugin. Checked in a Projects thread on 2026-12-09 against [the Projects docs](https://code.claude.com/docs/en/claude-projects#what-threads-pick-up-from-your-repositories).
+
+**The `ruhalis` marketplace.** `.claude-plugin/marketplace.json` turns this repository into a plugin marketplace with three plugins. Each has the repository root as its source and lists its files where they already live, so nothing is copied and an edit to a skill reaches both sides:
+
+| Plugin | Contents |
+| :- | :- |
+| `ruhalis-core` | `esp-idf`, `human-voice`, `rl-advisor`, `shopping`, and the four agents |
+| `emil-design` | Emil Kowalski's 20 skills, from the pinned submodule |
+| `anatomy` | the `anatomy` skill, from the pinned submodule |
+
+To put them on the account: [Customize > Plugins](https://claude.ai/customize/plugins), **Add > Add marketplace**, enter `ruhalis/claude-code-config`, then add the three plugins. Turn on **Sync automatically** to take each push to `main`, or use **Check for updates**. Plugin skills are namespaced, such as `ruhalis-core:shopping`. Don't install these plugins in local Claude Code: the same skills are already linked there, and both copies would load.
+
+Left out on purpose:
+
+- `deep-research` is Anthropic's skill; the account already has it.
+- The optional skills (`isaac`, `pcb-design`, `led-animation`, `motor-bench`) run scripts by project paths and need KiCad, Isaac Sim or a board, which a cloud thread lacks. Run those tasks as a thread on the Mac.
+- `CLAUDE.md`, the output style, the guard hook, `settings.json`, the status line and the LSPs: chat ignores them and a cloud thread can't load them. The rules a thread needs are in `adapters/claude-ai/project-instructions.md`; paste it into each project's instructions. The Project coordinator does the orchestrator's job, so the output style has no counterpart there.
+- The third-party plugins in `settings.json` (`cloudflare`, `runpod`, `impeccable`, `taste-skill`, `text-to-cad` and the rest) stay local and pinned. Their MCP servers act on live accounts or need a login on the Mac, and an account marketplace follows its branch rather than a reviewed commit.
+
+**Account plugins.** The account keeps its own set of Anthropic plugins, separate from the local marketplace installs. Remove `sales` and `small-business` there too (Customize > Plugins > the plugin > Remove), or about 84 sales and shop skills load in every chat and cloud thread.
 
 ## VS Code settings and extensions
 
