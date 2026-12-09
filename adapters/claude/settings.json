@@ -32,6 +32,7 @@
     "product-management@knowledge-work-plugins": true,
     "productivity@knowledge-work-plugins": true,
     "pyright-lsp@claude-plugins-official": true,
+    "runpod@runpod": true,
     "session-report@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
     "taste-skill@taste-skill": true,
@@ -78,6 +79,13 @@
         "source": "github",
         "repo": "Leonxlnx/taste-skill",
         "ref": "952435f63acece7d2fcb4b4d3c1786c1c43603e0"
+      }
+    },
+    "runpod": {
+      "source": {
+        "source": "github",
+        "repo": "runpod/runpod-plugins-official",
+        "ref": "532ffe053e0a5180d9a0f14b0779d1dbea4b005f"
       }
     }
   },

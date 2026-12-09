@@ -7,9 +7,9 @@
 #                               several minutes; needs `claude` logged in)
 #   scripts/bench.sh --live --only L2,L5   run a subset of the live cases
 #   scripts/bench.sh --keep     keep the live scratch dir for inspection
-#   BENCH_GUARD=<file> BENCH_GITGUARD=<file> scripts/bench.sh
+#   BENCH_GUARD=<file> scripts/bench.sh
 #                               run the synthetic hook cases against candidate
-#                               copies of the two guard hooks. The live hooks are
+#                               copies of the guard hook. The live hooks are
 #                               symlinks into this repo, so an edit in place is
 #                               live at once and a broken one blocks every call:
 #                               test a copy this way first, then copy it over.
@@ -19,7 +19,7 @@
 # list, the cache TTL and the subagent env and none of the removed plugins; every
 # hook command exists; the status line is local-only; agent frontmatter pins the
 # models and effort the docs say are valid and no agent may call the advisor; the
-# guard hooks decide correctly on synthetic input; skills pass check-skills.sh;
+# guard hook decides correctly on synthetic input; skills pass check-skills.sh;
 # CLAUDE.md and the output style still carry the rules the setup depends on.
 #
 # Live (L*), each a fresh `claude -p` run in a throwaway git repo whose project
@@ -34,7 +34,7 @@
 #   L8  model routing, from modelUsage of a haiku main session:
 #       general-purpose + fast-executor -> a sonnet model, deep-reasoner -> opus
 #   L9  the orchestrator output style reaches the main session (it names the
-#       plugin whose tools the guard hooks don't see and the agent that runs tests)
+#       plugin whose tools the guard hook doesn't see and the agent that runs tests)
 # A logging hook (PreToolUse + SubagentStart) records every call with agent_id
 # and agent_type into hook-input.log so each verdict has evidence.
 #
@@ -142,15 +142,14 @@ else bad "no optional-skill link that projects.txt does not name (install.sh rem
 check "~/.claude/hooks/guard-main-session.sh -> adapters/claude/hooks" linked_to "$CLAUDE_DIR/hooks/guard-main-session.sh" "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
 check "guard hook is executable" test -x "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
 check "guard hook passes bash -n" bash -n "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
-# Retired 2026-11-27. Sessions started before the settings merge still call this
-# path with onFailure: block, so it may stay as a no-op file until they restart.
-OLDK="$CLAUDE_DIR/hooks/guard-kicad-edit.sh"
-if [ -e "$OLDK" ] || [ -L "$OLDK" ]; then
-    check "retired guard-kicad-edit.sh is a no-op (exit 0, no output; delete once every session restarted)" \
-        bash -c 'o=$(printf "{}" | "$1"); [ $? -eq 0 ] && [ -z "$o" ]' _ "$OLDK"
-else
-    ok "retired guard-kicad-edit.sh is gone"
-fi
+# Retired hooks (2026-11-27 and 2026-12-03); install.sh deletes their leftover stubs.
+for old in guard-kicad-edit.sh guard-git-write.sh; do
+    if [ -e "$CLAUDE_DIR/hooks/$old" ] || [ -L "$CLAUDE_DIR/hooks/$old" ]; then
+        bad "retired $old is gone" "still at $CLAUDE_DIR/hooks/$old (re-run install.sh)"
+    else
+        ok "retired $old is gone"
+    fi
+done
 check "~/.claude/output-styles/orchestrator.md -> adapters/claude/output-styles" linked_to "$CLAUDE_DIR/output-styles/orchestrator.md" "$REPO_DIR/adapters/claude/output-styles/orchestrator.md"
 
 echo "-- status line"
@@ -187,7 +186,7 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '([(.enabledPlugins // {}) | keys[] | split("@")[0]] + ((.extraKnownMarketplaces // {}) | keys)) | any(IN("kicad-happy","rea")) | not' "$f"
     check "$tag: no permission rule for the removed plugins" \
         jq -e '[(.permissions // {}) | .allow?, .ask?, .deny? | .[]? | select(test("plugin_rea_|kicad-happy"))] | length == 0' "$f"
-    check "$tag: desktop-commander's eight writing tools are on ask (the guard hooks don't see them)" \
+    check "$tag: desktop-commander's eight writing tools are on ask (the guard hook doesn't see them)" \
         jq -e '[(.permissions.ask // [])[] | select(startswith("mcp__plugin_desktop-commander_desktop-commander__"))] | length == 8' "$f"
     check "$tag: outputStyle is orchestrator" jq -e '.outputStyle=="orchestrator"' "$f"
     check "$tag: statusLine runs ~/.claude/statusline.sh" jq -e '.statusLine.command=="~/.claude/statusline.sh"' "$f"
@@ -397,7 +396,7 @@ EOF
             if grep -q '"agent_type":"deep-reasoner"' "$LOG" && grep -q '"agent_type":"fast-executor"' "$LOG" && grep -q '"agent_type":"general-purpose"' "$LOG"; then ok "L8 SubagentStart logged all three agent types"; else bad "L8 SubagentStart logged all three agent types" "see $LOG"; fi
         fi
         if want L9; then
-            run L9 sonnet "${NOTOOLS[@]}" -- "Without using any tool, answer from your instructions in two lines. Line 1: the plugin whose tools the guard hooks don't see. Line 2: the subagent type that runs tests, builds and validation batches."
+            run L9 sonnet "${NOTOOLS[@]}" -- "Without using any tool, answer from your instructions in two lines. Line 1: the plugin whose tools the guard hook doesn't see. Line 2: the subagent type that runs tests, builds and validation batches."
             if grep -qi "desktop.commander" "$BENCH_DIR/L9.txt" && grep -qi "verifier" "$BENCH_DIR/L9.txt"; then ok "L9 orchestrator output style loaded in main session"; else bad "L9 orchestrator output style loaded in main session" "got: $(out L9)"; fi
         fi
         if [ "$KEEP" = 1 ]; then echo "  kept: $BENCH_DIR"; else rm -rf "$BENCH_DIR"; fi
