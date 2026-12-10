@@ -528,23 +528,37 @@ esac
 printf '%sInstalling from %s%s\n' "$B" "$REPO_DIR" "$RST"
 [ "$DRY_RUN" = 1 ] && printf '%s(dry run — nothing will be written)%s\n' "$YEL" "$RST"
 
-# Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here. They
-# now come as plugins from their authors' repositories (emil@emilkowalski, and
-# anatomy@ruhalis, whose entry points at wheresryan22/anatomy), but a pull
-# leaves the old checkouts on disk, and core/skills/anatomy would still be
-# linked as a skill and load twice.
-retire_submodules() {
-    local d
+# Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here.
+# Emil's skills are now the plugin emil@emilkowalski from his own marketplace
+# (settings.json). anatomy's author publishes no marketplace, so it stays a
+# local-only skill: core/skills/anatomy is a gitignored clone of his repository,
+# made on the first run and fast-forwarded on every run, then linked like any
+# skill. A pull leaves the old submodule checkouts behind (their .git is a file
+# pointing into .git/modules); they are removed first, and anatomy re-cloned.
+ANATOMY_URL=https://github.com/wheresryan22/anatomy.git
+upstream_skills() {
+    local d a="$REPO_DIR/core/skills/anatomy"
     for d in core/skills/anatomy core/vendor/emilkowalski-skills; do
-        [ -e "$REPO_DIR/$d/.git" ] || continue
+        [ -f "$REPO_DIR/$d/.git" ] || continue
         git -C "$REPO_DIR" ls-files --error-unmatch -- "$d" >/dev/null 2>&1 && continue
-        say "remove retired submodule checkout $d (now a plugin from its author's repo)"
+        say "remove retired submodule checkout $d"
         [ "$DRY_RUN" = 1 ] || rm -rf "${REPO_DIR:?}/$d"
     done
     [ "$DRY_RUN" = 1 ] || rmdir "$REPO_DIR/core/vendor" 2>/dev/null || true
+    if [ -d "$a/.git" ]; then
+        say "pull anatomy from $ANATOMY_URL"
+        [ "$DRY_RUN" = 1 ] || git -C "$a" pull -q --ff-only ||
+            warn "anatomy did not fast-forward; left as it is (check $a by hand)"
+    elif [ -e "$a" ] || [ -L "$a" ]; then
+        warn "$a is not a git clone; left alone"
+    else
+        say "clone anatomy from $ANATOMY_URL"
+        [ "$DRY_RUN" = 1 ] || git clone -q --depth 1 "$ANATOMY_URL" "$a" ||
+            warn "anatomy clone failed; re-run install.sh when online"
+    fi
 }
 case " ${TOOLS[*]} " in
-    *" claude "*|*" skills "*) retire_submodules ;;
+    *" claude "*|*" skills "*) upstream_skills ;;
 esac
 
 for t in "${TOOLS[@]}"; do

@@ -12,7 +12,6 @@
   },
   "outputStyle": "orchestrator",
   "enabledPlugins": {
-    "anatomy@ruhalis": true,
     "clangd-lsp@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
     "cloudflare@cloudflare": true,
@@ -34,7 +33,6 @@
     "product-management@knowledge-work-plugins": true,
     "productivity@knowledge-work-plugins": true,
     "pyright-lsp@claude-plugins-official": true,
-    "ruhalis-core@ruhalis": false,
     "runpod@runpod": true,
     "session-report@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
@@ -95,13 +93,6 @@
       "source": {
         "source": "github",
         "repo": "runpod/runpod-plugins-official"
-      },
-      "autoUpdate": true
-    },
-    "ruhalis": {
-      "source": {
-        "source": "github",
-        "repo": "ruhalis/claude-code-config"
       },
       "autoUpdate": true
     }

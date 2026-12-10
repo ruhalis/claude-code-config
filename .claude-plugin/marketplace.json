@@ -1,6 +1,6 @@
 {
   "name": "ruhalis",
-  "description": "Arlan's own skills and agents from claude-code-config, plus the anatomy skill, which has no plugin marketplace of its own and is fetched straight from its author's repository.",
+  "description": "Arlan's own skills and agents from claude-code-config, for the claude.ai account: chat, Cowork and Projects threads. Local Claude Code links the same files from install.sh instead.",
   "owner": {
     "name": "Arlan Baikurazov",
     "url": "https://github.com/ruhalis"
@@ -28,20 +28,6 @@
         "./core/agents/implementer.md",
         "./core/agents/verifier.md"
       ]
-    },
-    {
-      "name": "anatomy",
-      "displayName": "Anatomy",
-      "source": {
-        "source": "github",
-        "repo": "wheresryan22/anatomy"
-      },
-      "description": "The anatomy skill (MIT) for detailed, interactive isometric SVG figures of physical objects, installed from wheresryan22/anatomy at its latest commit.",
-      "author": {
-        "name": "wheresryan22",
-        "url": "https://github.com/wheresryan22/anatomy"
-      },
-      "license": "MIT"
     }
   ]
 }
