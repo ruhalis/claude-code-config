@@ -93,8 +93,10 @@ copy() {  # copy <src> <dst>
 # the four keys Claude Code writes itself keep their live value when live has them.
 # Retired keys are deleted last: the merge alone would keep a key the repo no
 # longer declares. subagentStatusLine is deprecated in favour of mods (agent-rows);
-# the plugins and marketplaces listed were removed from the setup on 2026-11-27.
-JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"])'
+# the plugins and marketplaces listed were removed from the setup on 2026-11-27;
+# the four marketplace refs were commit pins, dropped on 2026-12-10 so those
+# plugins follow their authors (a live ref would survive the recursive merge).
+JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref)'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
@@ -526,12 +528,23 @@ esac
 printf '%sInstalling from %s%s\n' "$B" "$REPO_DIR" "$RST"
 [ "$DRY_RUN" = 1 ] && printf '%s(dry run — nothing will be written)%s\n' "$YEL" "$RST"
 
-# The submodules are the upstream anatomy skill and emilkowalski/skills.
+# Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here. They
+# now come as plugins from their authors' repositories (emil@emilkowalski, and
+# anatomy@ruhalis, whose entry points at wheresryan22/anatomy), but a pull
+# leaves the old checkouts on disk, and core/skills/anatomy would still be
+# linked as a skill and load twice.
+retire_submodules() {
+    local d
+    for d in core/skills/anatomy core/vendor/emilkowalski-skills; do
+        [ -e "$REPO_DIR/$d/.git" ] || continue
+        git -C "$REPO_DIR" ls-files --error-unmatch -- "$d" >/dev/null 2>&1 && continue
+        say "remove retired submodule checkout $d (now a plugin from its author's repo)"
+        [ "$DRY_RUN" = 1 ] || rm -rf "${REPO_DIR:?}/$d"
+    done
+    [ "$DRY_RUN" = 1 ] || rmdir "$REPO_DIR/core/vendor" 2>/dev/null || true
+}
 case " ${TOOLS[*]} " in
-    *" claude "*)
-        if [ -f "$REPO_DIR/.gitmodules" ] && [ "$DRY_RUN" = 0 ]; then
-            git -C "$REPO_DIR" submodule update --init --recursive
-        fi ;;
+    *" claude "*|*" skills "*) retire_submodules ;;
 esac
 
 for t in "${TOOLS[@]}"; do
