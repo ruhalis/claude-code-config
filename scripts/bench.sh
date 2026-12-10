@@ -14,8 +14,8 @@
 #                               live at once and a broken one blocks every call:
 #                               test a copy this way first, then copy it over.
 #
-# Static: symlinks point into this repo (optional skills into the projects
-# projects.txt names, and nowhere else), live settings carry the hooks, the output style, the deny
+# Static: symlinks point into this repo (every skill globally, none left in a
+# project), live settings carry the hooks, the output style, the deny
 # list, the cache TTL and the subagent env and none of the removed plugins; every
 # hook command exists; the status line is local-only; agent frontmatter pins the
 # models and effort the docs say are valid and no agent may call the advisor; the
@@ -84,61 +84,16 @@ for d in "$REPO_DIR"/core/skills/*/; do
     n=$(basename "$d")
     check "~/.claude/skills/$n -> core/skills" linked_to "$CLAUDE_DIR/skills/$n" "${d%/}"
 done
-# optional skills: linked into the projects projects.txt names, never globally
-MAP="$REPO_DIR/core/optional-skills/projects.txt"
-check "core/optional-skills/projects.txt exists" test -f "$MAP"
-mapped=" "
-while read -r name dirs; do
-    case "$name" in ''|'#'*) continue ;; esac
-    mapped+="$name "
-    check "projects.txt: $name is in core/optional-skills" test -d "$REPO_DIR/core/optional-skills/$name"
-    for p in $dirs; do
-        p="${p/#\~/$HOME}"
-        if [ ! -d "$p" ]; then skip "$name -> $p" "project not on this machine"; continue; fi
-        check "$p/.claude/skills/$name -> core/optional-skills" linked_to "$p/.claude/skills/$name" "$REPO_DIR/core/optional-skills/$name"
-        excl=$(git -C "$p" rev-parse --git-path info/exclude 2>/dev/null) || continue
-        case "$excl" in /*) ;; *) excl="$p/$excl" ;; esac
-        check "$p: .claude/skills/$name is in .git/info/exclude" grep -Fxq ".claude/skills/$name" "$excl"
-    done
-done < <([ -f "$MAP" ] && cat "$MAP")
-for d in "$REPO_DIR"/core/optional-skills/*/; do
-    [ -d "$d" ] || continue
-    n=$(basename "$d")
-    check "optional skill $n is named in projects.txt" bash -c "case '$mapped' in *' $n '*) exit 0;; esac; exit 1"
-    check "optional skill $n is not linked globally" bash -c "! [ -e '$CLAUDE_DIR/skills/$n' ] && ! [ -L '$CLAUDE_DIR/skills/$n' ]"
+# Skills that were linked only into projects until 2026-12-10 are global now;
+# install.sh's clear_project_skill_links removes the old project links, which
+# point into core/optional-skills/ and dangle.
+stale=""
+for e in "$HOME"/projects/*/.claude/skills/* "$HOME"/projects/*/.claude/skills/.[!.]*; do
+    [ -L "$e" ] || continue
+    case "$(readlink "$e")" in "$REPO_DIR"/core/optional-skills/*) stale+="$e " ;; esac
 done
-# no optional-skill link the map does not name: the scan install.sh's
-# prune_optional_skills runs (every mapped project and the directories beside it)
-physdir() { (cd "$1" 2>/dev/null && pwd -P); }
-unmapped_optional_links() {
-    local keep=$'\n' seen=$'\n' cands="" name dirs p d c e n
-    while read -r name dirs; do
-        case "$name" in ''|'#'*) continue ;; esac
-        for p in $dirs; do
-            p="${p/#\~/$HOME}"
-            if [ -d "$p" ]; then keep+="$name"$'\t'"$(physdir "$p")"$'\n'; fi
-            for d in "$p" "$(dirname "$p")"/*/; do
-                [ -d "$d" ] || continue
-                c=$(physdir "$d") || continue
-                case "$seen" in *$'\n'"$c"$'\n'*) continue ;; esac
-                seen+="$c"$'\n'; cands+="$c"$'\n'
-            done
-        done
-    done < <([ -f "$MAP" ] && cat "$MAP")
-    while IFS= read -r c; do
-        [ -n "$c" ] || continue
-        for e in "$c"/.claude/skills/* "$c"/.claude/skills/.[!.]*; do
-            [ -L "$e" ] || continue
-            case "$(readlink "$e")" in "$REPO_DIR"/core/optional-skills/*) ;; *) continue ;; esac
-            n="${e##*/}"
-            case "$keep" in *$'\n'"$n"$'\t'"$c"$'\n'*) continue ;; esac
-            printf '%s ' "$e"
-        done
-    done <<< "$cands"
-}
-stale=$(unmapped_optional_links)
-if [ -z "$stale" ]; then ok "no optional-skill link that projects.txt does not name"
-else bad "no optional-skill link that projects.txt does not name (install.sh removes them)" "unmapped: ${stale% }"; fi
+if [ -z "$stale" ]; then ok "no project skill link left from the optional tier"
+else bad "no project skill link left from the optional tier (install.sh removes them)" "left: ${stale% }"; fi
 check "~/.claude/hooks/guard-main-session.sh -> adapters/claude/hooks" linked_to "$CLAUDE_DIR/hooks/guard-main-session.sh" "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
 check "guard hook is executable" test -x "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
 check "guard hook passes bash -n" bash -n "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
