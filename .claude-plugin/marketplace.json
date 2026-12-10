@@ -10,11 +10,15 @@
       "name": "ruhalis-core",
       "displayName": "Ruhalis core",
       "source": "./",
-      "description": "Own skills (esp-idf, human-voice, rl-advisor, shopping) and the four delegation agents (deep-reasoner, fast-executor, implementer, verifier).",
+      "description": "Own skills (esp-idf, human-voice, isaac, led-animation, motor-bench, pcb-design, rl-advisor, shopping) and the four delegation agents (deep-reasoner, fast-executor, implementer, verifier).",
       "license": "MIT",
       "skills": [
         "./core/skills/esp-idf",
         "./core/skills/human-voice",
+        "./core/skills/isaac",
+        "./core/skills/led-animation",
+        "./core/skills/motor-bench",
+        "./core/skills/pcb-design",
         "./core/skills/rl-advisor",
         "./core/skills/shopping"
       ],
