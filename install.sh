@@ -95,8 +95,10 @@ copy() {  # copy <src> <dst>
 # longer declares. subagentStatusLine is deprecated in favour of mods (agent-rows);
 # the plugins and marketplaces listed were removed from the setup on 2026-11-27;
 # the four marketplace refs were commit pins, dropped on 2026-12-10 so those
-# plugins follow their authors (a live ref would survive the recursive merge).
-JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref)'
+# plugins follow their authors (a live ref would survive the recursive merge);
+# the ruhalis marketplace and anatomy@ruhalis were local for a few minutes that
+# day (PR #8) before anatomy became a local clone.
+JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"])'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
