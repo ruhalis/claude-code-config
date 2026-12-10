@@ -1,6 +1,6 @@
 {
   "name": "ruhalis",
-  "description": "Arlan's skills and agents from claude-code-config, for the claude.ai account: chat, Cowork and Projects threads. Local Claude Code links the same files from install.sh instead.",
+  "description": "Arlan's own skills and agents from claude-code-config, plus the anatomy skill, which has no plugin marketplace of its own and is fetched straight from its author's repository.",
   "owner": {
     "name": "Arlan Baikurazov",
     "url": "https://github.com/ruhalis"
@@ -30,51 +30,18 @@
       ]
     },
     {
-      "name": "emil-design",
-      "displayName": "Emil Kowalski design skills",
-      "source": "./",
-      "description": "Emil Kowalski's UI, animation and native-feel skills (MIT), at the commit the core/vendor/emilkowalski-skills submodule pins.",
-      "author": {
-        "name": "Emil Kowalski",
-        "url": "https://github.com/emilkowalski/skills"
-      },
-      "license": "MIT",
-      "skills": [
-        "./core/vendor/emilkowalski-skills/skills/animate",
-        "./core/vendor/emilkowalski-skills/skills/animate-expo",
-        "./core/vendor/emilkowalski-skills/skills/animation-performance",
-        "./core/vendor/emilkowalski-skills/skills/animation-vocabulary",
-        "./core/vendor/emilkowalski-skills/skills/apple-design",
-        "./core/vendor/emilkowalski-skills/skills/ask-emil",
-        "./core/vendor/emilkowalski-skills/skills/ask-sonner",
-        "./core/vendor/emilkowalski-skills/skills/break-ui",
-        "./core/vendor/emilkowalski-skills/skills/choreograph",
-        "./core/vendor/emilkowalski-skills/skills/emil-design-eng",
-        "./core/vendor/emilkowalski-skills/skills/find-animation-opportunities",
-        "./core/vendor/emilkowalski-skills/skills/gestures",
-        "./core/vendor/emilkowalski-skills/skills/improve-animations",
-        "./core/vendor/emilkowalski-skills/skills/learn-taste",
-        "./core/vendor/emilkowalski-skills/skills/mobile-native",
-        "./core/vendor/emilkowalski-skills/skills/pick-ui-library",
-        "./core/vendor/emilkowalski-skills/skills/prototype",
-        "./core/vendor/emilkowalski-skills/skills/remove-animations",
-        "./core/vendor/emilkowalski-skills/skills/review-animations",
-        "./core/vendor/emilkowalski-skills/skills/write-swift"
-      ]
-    },
-    {
       "name": "anatomy",
       "displayName": "Anatomy",
-      "source": "./",
-      "description": "The anatomy skill (MIT, wheresryan22/anatomy) for detailed, interactive isometric SVG figures of physical objects, at the commit the core/skills/anatomy submodule pins.",
+      "source": {
+        "source": "github",
+        "repo": "wheresryan22/anatomy"
+      },
+      "description": "The anatomy skill (MIT) for detailed, interactive isometric SVG figures of physical objects, installed from wheresryan22/anatomy at its latest commit.",
       "author": {
         "name": "wheresryan22",
         "url": "https://github.com/wheresryan22/anatomy"
       },
-      "license": "MIT",
-      "skills": [
-        "./core/skills/anatomy"
-      ]
+      "license": "MIT"
     }
   ]
 }

@@ -3,7 +3,7 @@
 Personal agent configuration for **Claude Code**, installed from one source of truth — plus the **VS Code** extension set.
 
 ```bash
-git clone --recurse-submodules https://github.com/ruhalis/claude-code-config ~/projects/claude-code-config
+git clone https://github.com/ruhalis/claude-code-config ~/projects/claude-code-config
 cd ~/projects/claude-code-config
 ./install.sh
 ```
@@ -18,23 +18,21 @@ cd ~/projects/claude-code-config
 ./install.sh --dry-run all       # print the plan, change nothing
 ```
 
-**Updating another machine:** `git pull`, then `./install.sh` before opening a Claude Code session. A session reads its hooks at start, so restart any session that was open during the update. `install.sh` also deletes the stubs earlier installs left for the retired hooks (`~/.claude/hooks/guard-kicad-edit.sh`, removed 2026-11-27, and `guard-git-write.sh`, removed 2026-12-03); it removes only a link or its own no-op stub, and reports any other file at those paths. It likewise removes the project links the old optional tier left (`<project>/.claude/skills/<name>` pointing into `core/optional-skills/`, under `~/projects`), with their `.git/info/exclude` lines, since those skills are now global.
+**Updating another machine:** `git pull`, then `./install.sh` before opening a Claude Code session. A session reads its hooks at start, so restart any session that was open during the update. `install.sh` also deletes the stubs earlier installs left for the retired hooks (`~/.claude/hooks/guard-kicad-edit.sh`, removed 2026-11-27, and `guard-git-write.sh`, removed 2026-12-03); it removes only a link or its own no-op stub, and reports any other file at those paths. It likewise removes the project links the old optional tier left (`<project>/.claude/skills/<name>` pointing into `core/optional-skills/`, under `~/projects`), with their `.git/info/exclude` lines, since those skills are now global, and the checkouts the retired submodules leave behind after a pull (`core/skills/anatomy`, `core/vendor/emilkowalski-skills`), since those skills now come as plugins. After the first pull past 2026-12-10, also install the two plugins that replaced them: `claude plugin install emil@emilkowalski` and `claude plugin install anatomy@ruhalis`.
 
 ## Layout
 
 ```
 core/                  source of truth: agents and skills
   agents/*.md            the specialists, in Claude's format
-  skills/*/              SKILL.md skills, all installed globally: esp-idf, rl-advisor, shopping, human-voice, isaac, led-animation, motor-bench, pcb-design, anatomy, deep-research, and Emil Kowalski's 20 design and animation skills (symlinks into vendor/)
-  skills/anatomy/        submodule: wheresryan22/anatomy, pinned
+  skills/*/              SKILL.md skills written here, all installed globally: esp-idf, rl-advisor, shopping, human-voice, isaac, led-animation, motor-bench, pcb-design, deep-research (third-party skills are plugins from their authors, not files here: see Sources)
   skills/deep-research/  gitignored local copy (see below)
-  vendor/emilkowalski-skills/  submodule: emilkowalski/skills, pinned; each of its skills/<name> is linked as core/skills/<name>
   skills/shopping/       read-only personal shopper for Kazakhstan: store reads (scripts/listing.py), landed cost in KZT, Artifact comparison pages (written for Claude Code: uses Agent and Artifact)
   skills/human-voice/    on request, writes or rewrites decks, landing pages, emails, posts and docs so they read as written by a person: structure rules from StoryScope (arXiv 2604.03136), surface tells from four studies and Wikipedia's guide, scripts/tells.py checker, never invents facts; English only
 adapters/
   claude/                CLAUDE.md + output-styles/ + statusline.sh + settings.json + keybindings.json + hooks/ + mods/ + bin/clangd
   claude-ai/             project-instructions.md: the CLAUDE.md rules rewritten for Claude Projects cloud threads, pasted by hand
-.claude-plugin/marketplace.json   the "ruhalis" plugin marketplace that puts core/ skills and agents on the claude.ai account
+.claude-plugin/marketplace.json   the "ruhalis" plugin marketplace: core/ skills and agents for the claude.ai account, and anatomy from its author's repo
   vscode/                extensions.txt — extension IDs to install; settings.json — user settings (merged)
 scripts/               bench.sh, check-skills.sh, cleanup.sh
 ```
@@ -64,11 +62,13 @@ Each plugin updates on its own channel:
 | --- | --- | --- |
 | `claude-plugins-official` (clangd-lsp, frontend-design, skill-creator; added 2026-11-21: pyright-lsp, claude-md-management, nvidia-skills, session-report; added back 2026-11-28: desktop-commander) | Claude Code auto-update, on by default for that marketplace. First install on a new machine: `claude plugin install <name>@claude-plugins-official` for each. The two LSP plugins only wire a server that must be on `PATH`: `clangd`, and `pyright-langserver` from `uv tool install pyright` | official marketplace. `nvidia-skills` is one router skill (`nvidia-skill-finder`) that looks NVIDIA's catalogue up over the network (`npx skills add nvidia/skills --list`) and installs nothing without approval |
 | `text-to-cad` | Its own CAD server: patch releases (0.11.x) install themselves once nothing is running; minor releases wait for `cad update` or the installer again. `cad update auto off` stops it. As seen on 2026-11-21 (0.11.15), Claude Code installs the plugin as `text-to-cad@earthtojake` from the GitHub marketplace `earthtojake/text-to-cad` at the moving ref `latest` (the `earthtojake` entry in `extraKnownMarketplaces`, no `autoUpdate`); the older local catalog in `~/Library/Application Support/cad/plugin` (`text-to-cad@text-to-cad`) is no longer registered. First install, or moving to a new minor: `curl -fsSL https://texttocad.dev/install.sh \| sh -s -- --only claude --no-telemetry` | before 1.0 a minor release renames commands (0.8 to 0.11 renamed `cadgen`, skills and env vars) |
-| `cloudflare` (Cloudflare skills + MCP servers, added 2026-11-15 to deploy and manage sites) | manual: `claude plugin marketplace update cloudflare`, then `claude plugin update cloudflare@cloudflare`. First install on a new machine: `claude plugin marketplace add cloudflare/skills`, `claude plugin install cloudflare@cloudflare`, `/reload-plugins`; the account login is per machine (browser OAuth on the first Cloudflare tool call) | installed as Cloudflare's setup prompt gives it (`developers.cloudflare.com/agent-setup/prompt.md`), with no `autoUpdate`; its MCP servers act on a live account, so updates are taken deliberately: the marketplace is pinned by `ref` to a reviewed commit in `settings.json`, so move that SHA and re-run `install.sh` before the update commands |
+| `cloudflare` (Cloudflare skills + MCP servers, added 2026-11-15 to deploy and manage sites) | Claude Code auto-update: `"autoUpdate": true` on its `extraKnownMarketplaces` entry, no `ref`, so it follows Cloudflare's default branch. First install on a new machine: `claude plugin marketplace add cloudflare/skills`, `claude plugin install cloudflare@cloudflare`, `/reload-plugins`; the account login is per machine (browser OAuth on the first Cloudflare tool call) | installed as Cloudflare's setup prompt gives it (`developers.cloudflare.com/agent-setup/prompt.md`). Pinned to a reviewed commit until 2026-12-10, when Arlan chose to follow the author; its MCP servers act on a live account, and `execute` stays on `permissions.ask` |
 | `knowledge-work-plugins` (Anthropic's `data`, `design`, `engineering` and `pdf-viewer`, added 2026-11-16; `enterprise-search`, `finance`, `legal`, `marketing`, `operations`, `product-management` and `productivity`, added 2026-11-28) | Claude Code auto-update: `"autoUpdate": true` on its `extraKnownMarketplaces` entry. First install on a new machine: `claude plugin marketplace add anthropics/knowledge-work-plugins`, then `claude plugin install <name>@knowledge-work-plugins` for each of the eleven | Anthropic's own marketplace, and the same plugins the claude.ai account sync used to deliver. An update can add a connector server to a plugin; add it to `deniedMcpServers` if it shows up in `/mcp` |
 | `anthropic-agent-skills` (`document-skills`: docx, pdf, pptx, xlsx, added 2026-11-16) | Claude Code auto-update: `"autoUpdate": true` on its `extraKnownMarketplaces` entry. First install on a new machine: `claude plugin marketplace add anthropics/skills`, then `claude plugin install document-skills@anthropic-agent-skills` | Anthropic's skills repository; the plugin loads only its four document skills |
-| `impeccable` and `taste-skill` (design plugins, added 2026-11-28: `impeccable` is one skill with 24 `/impeccable` commands, 5 agents and hooks on SessionStart, every Edit/Write and Stop that run its engine binary, downloaded and checked against `engine-checksums.txt`; `taste-skill` builds company websites with Node 22+ scripts and a real-browser checker) | manual and pinned: each marketplace has a `ref` to a reviewed commit in `settings.json`; move the SHA, re-run `install.sh`, then `claude plugin marketplace update <name>` and `claude plugin update <name>@<name>`. First install on a new machine: `claude plugin marketplace add pbakaus/impeccable` and `claude plugin marketplace add Leonxlnx/taste-skill`, then `claude plugin install impeccable@impeccable` and `claude plugin install taste-skill@taste-skill` | third-party code that runs on every edit (impeccable) or drives a browser (taste-skill), so updates are read before they are taken |
-| `runpod` (Runpod skills plus the hosted Runpod MCP server, in `settings.json` since 2026-12-09; it was installed by hand on the Mac before) | manual and pinned: the `runpod` marketplace has a `ref` to a reviewed commit in `settings.json`; move the SHA, re-run `install.sh`, then `claude plugin marketplace update runpod` and `claude plugin update runpod@runpod`. First install on a new machine: `claude plugin marketplace add runpod/runpod-plugins-official`, then `claude plugin install runpod@runpod`; the Runpod account login is per machine | its MCP server acts on a live Runpod account that bills by the hour, so updates are read before they are taken |
+| `impeccable` and `taste-skill` (design plugins, added 2026-11-28: `impeccable` is one skill with 24 `/impeccable` commands, 5 agents and hooks on SessionStart, every Edit/Write and Stop that run its engine binary, downloaded and checked against `engine-checksums.txt`; `taste-skill` builds company websites with Node 22+ scripts and a real-browser checker) | Claude Code auto-update: `"autoUpdate": true`, no `ref`. First install on a new machine: `claude plugin marketplace add pbakaus/impeccable` and `claude plugin marketplace add Leonxlnx/taste-skill`, then `claude plugin install impeccable@impeccable` and `claude plugin install taste-skill@taste-skill` | third-party code that runs on every edit (impeccable) or drives a browser (taste-skill). Pinned to reviewed commits until 2026-12-10, when Arlan chose to follow the authors |
+| `runpod` (Runpod skills plus the hosted Runpod MCP server, in `settings.json` since 2026-12-09; it was installed by hand on the Mac before) | Claude Code auto-update: `"autoUpdate": true`, no `ref`. First install on a new machine: `claude plugin marketplace add runpod/runpod-plugins-official`, then `claude plugin install runpod@runpod`; the Runpod account login is per machine | its MCP server acts on a live Runpod account that bills by the hour. Pinned to a reviewed commit until 2026-12-10, when Arlan chose to follow the author |
+| `emil` (Emil Kowalski's design and animation skills; a submodule here until 2026-12-10) | Claude Code auto-update from his own marketplace, `emilkowalski/skills` (`"autoUpdate": true`). His `plugin.json` sets a `version` (1.0.0 on 2026-12-10), so an update lands when he raises it; `claude plugin update emil@emilkowalski` takes it. First install on a new machine: `claude plugin marketplace add emilkowalski/skills`, then `claude plugin install emil@emilkowalski` | the author's own marketplace. Skills are namespaced, such as `/emil:ask-emil` |
+| `anatomy` (a submodule here until 2026-12-10) | Claude Code auto-update through the `ruhalis` marketplace (`"autoUpdate": true`), whose `anatomy` entry points at `wheresryan22/anatomy` with no `ref` or `sha`, so it follows the author's latest commit. First install on a new machine: `claude plugin install anatomy@ruhalis` | the author publishes no plugin marketplace (only `npx skills add` and `git clone`), so the entry here is the plugin wrapper; the files come from his repository. Needs Node 20.10+ and Chrome to build and audit a figure |
 | `chrome-devtools` MCP server (not a plugin, added 2026-11-21 for page measurement: performance traces, Lighthouse audits, throttling; `cloudflare:web-perf` is written around its tools) | manual and pinned: it lives in `~/.claude.json`, outside `install.sh`. First install on a new machine, and the way to move the version: `claude mcp remove --scope user chrome-devtools`, then `claude mcp add --scope user chrome-devtools -e CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS=1 -e CHROME_DEVTOOLS_MCP_NO_USAGE_STATISTICS=1 -- npx -y chrome-devtools-mcp@1.11.0 --no-usage-statistics --no-performance-crux` | added by hand instead of the `chrome-devtools-mcp` plugin, whose fixed arguments cannot carry the two opt-outs: by default the server sends usage statistics to Google and looks trace URLs up in Google's CrUX API. It drives its own Chrome profile (`~/.cache/chrome-devtools-mcp/chrome-profile`), not the logged-in browser |
 
 Claude Code's own updater, and with it the plugin pass, is off under `DISABLE_AUTOUPDATER=1`, `DISABLE_UPDATES=1` or `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` unless `FORCE_AUTOUPDATE_PLUGINS=1` is also set.
@@ -92,16 +92,14 @@ The claude.ai plugins are installed from their public marketplaces instead of ac
 
 Every skill is global: there is no per-project tier. Until 2026-12-10 `isaac`, `led-animation`, `motor-bench` and `pcb-design` lived in `core/optional-skills/` and were linked only into the projects a `projects.txt` named; they are in `core/skills/` now and load in every session, and `./install.sh skills` removes the old project links. Their bundled scripts are reached as `~/.claude/skills/<name>/...` (or `${CLAUDE_SKILL_DIR}` inside a SKILL.md), so a project `CLAUDE.md` that still calls `.claude/skills/<name>/...` needs the global path; `check-skills.sh` names each one.
 
-Local Claude Code gets these skills from the symlinks. `settings.json` sets `syncClaudeAiSkills: false` and `syncClaudeAiPlugins: false`, so no skill or plugin from the claude.ai account loads into Claude Code. The account gets the same files another way, as plugins from this repo's marketplace: see [Claude Projects and chat](#claude-projects-and-chat). Old downloads from before the switch may still sit in `~/.claude/skills/.trash/` and `~/.claude/plugins/.trash/`; Claude Code does not load them.
+Local Claude Code gets these skills from the symlinks; third-party skills come as plugins (see [Sources](#sources)). `settings.json` sets `syncClaudeAiSkills: false` and `syncClaudeAiPlugins: false`, so no skill or plugin from the claude.ai account loads into Claude Code. The account gets the same files another way, as plugins from this repo's marketplace: see [Claude Projects and chat](#claude-projects-and-chat). Old downloads from before the switch may still sit in `~/.claude/skills/.trash/` and `~/.claude/plugins/.trash/`; Claude Code does not load them.
 
 ```bash
 scripts/check-skills.sh                # lint every skill; exit 1 on any FAIL
 scripts/bench.sh                       # does the installed setup behave as claimed; --live adds claude -p runs
 ```
 
-`core/skills/anatomy` is the exception: a submodule pinned to an upstream commit (40 MB, needs Node 20.10+ and Chrome to build and audit a figure). Don't edit it in place; update it with `git -C core/skills/anatomy fetch && git -C core/skills/anatomy checkout <commit>`, then commit the new pin.
-
-`core/vendor/emilkowalski-skills` is the second submodule, Emil Kowalski's design-engineering skills, pinned the same way and updated with the same two commands on its path. `core/skills/<name>` for each of its skills is a relative symlink into its `skills/` folder, so `install.sh` links them like any other skill; when an update adds or removes a skill, add or delete its symlink. Five of them (`ask-emil`, `learn-taste`, `pick-ui-library`, `prototype`, `review-animations`) set `disable-model-invocation: true` and load only when you type `/<name>`. When an update adds or removes a skill, also add or remove its path in the `emil-design` entry of `.claude-plugin/marketplace.json`; `check-skills.sh` fails until the two agree.
+No third-party skill is copied into this repo. Until 2026-12-10 `anatomy` and Emil Kowalski's skills were pinned submodules (`core/skills/anatomy`, `core/vendor/emilkowalski-skills`); now each is a plugin fetched from its author, so it stays current on both the Mac and the claude.ai account: Emil's from his own marketplace (`emil@emilkowalski`), and anatomy, whose author publishes no marketplace, through a `ruhalis` entry that points at his repository. Five of Emil's skills (`ask-emil`, `learn-taste`, `pick-ui-library`, `prototype`, `review-animations`) set `disable-model-invocation: true` and load only when you type them, now as `/emil:<name>`.
 
 - `check-skills.sh` needs only bash and python3. It lints `core/skills/`: it fails a skill whose frontmatter breaks the Agent Skills spec (a key outside `name`, `description`, `license`, `compatibility`, `metadata`, `allowed-tools` and Claude Code's `disable-model-invocation`; `name` not the directory name; `description` over 1024 characters; `compatibility` over 500; a non-string `metadata` value), a script that does not parse or whose `--help` breaks, a bundled path `SKILL.md` names that does not exist, a missing version-pin file, or a skill that is a symlink to nothing (or to a file) or sits in a submodule that was never fetched; for the last it prints the `git submodule update --init` line to run. It warns about `__pycache__` and `.DS_Store`. Last it checks the skill paths in the Markdown under `~/projects` (this repo's dated `reports/` and `research_notes/` excepted), because other repos call the bundled scripts by those paths: `~/.claude/skills/<name>/<path>` must resolve in `core/skills/`, and a project path `.claude/skills/<name>/<path>` to one of this repo's skills fails unless the project holds a skill of that name itself, since every skill here is installed only globally. On a full run it also checks the plugin catalog, `.claude-plugin/marketplace.json`: every skill and agent path it lists must exist, and every git-tracked skill in `core/skills/` and agent in `core/agents/` must be in a plugin. The header of the script lists every rule.
 - `install.sh` runs `check-skills.sh` after any install that links skills. It only reports.
@@ -109,20 +107,20 @@ scripts/bench.sh                       # does the installed setup behave as clai
 
 ### Sources
 
-Where every skill and plugin came from, to check for updates. Pins live in `.gitmodules` plus the submodule commit, and in the `ref` of each `extraKnownMarketplaces` entry in `settings.json`; how each one updates is in [Plugin updates](#plugin-updates) and the two submodule paragraphs above.
+Where every skill and plugin came from. Since 2026-12-10 nothing is pinned to a commit: every marketplace follows its author's default branch, except `text-to-cad` (moving `ref: latest`). How each one updates is in [Plugin updates](#plugin-updates).
 
 | What | Source | Pinned by |
 | --- | --- | --- |
-| `anatomy` | https://github.com/wheresryan22/anatomy | submodule commit |
-| Emil Kowalski's 20 skills (`animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-emil`, `ask-sonner`, `break-ui`, `choreograph`, `emil-design-eng`, `find-animation-opportunities`, `gestures`, `improve-animations`, `learn-taste`, `mobile-native`, `pick-ui-library`, `prototype`, `remove-animations`, `review-animations`, `write-swift`) | https://github.com/emilkowalski/skills | submodule commit |
+| `anatomy` (plugin `anatomy@ruhalis`) | https://github.com/wheresryan22/anatomy, which has no plugin marketplace | none: the `ruhalis` entry follows the default branch |
+| Emil Kowalski's skills (plugin `emil@emilkowalski`: `animate`, `animate-expo`, `animation-performance`, `animation-vocabulary`, `apple-design`, `ask-emil`, `ask-sonner`, `break-ui`, `choreograph`, `emil-design-eng`, `find-animation-opportunities`, `fix-layout-shift`, `gestures`, `improve-animations`, `learn-taste`, `mobile-native`, `pick-ui-library`, `prototype`, `remove-animations`, `review-animations`, `write-swift`, as of 2026-12-10) | https://github.com/emilkowalski/skills, his own marketplace `emilkowalski` | the `version` in his `plugin.json` |
 | `claude-plugins-official`: clangd-lsp, pyright-lsp, frontend-design, skill-creator, claude-md-management, nvidia-skills, session-report, desktop-commander | https://github.com/anthropics/claude-plugins-official | none (auto-update) |
 | `knowledge-work-plugins`: data, design, engineering, pdf-viewer, enterprise-search, finance, legal, marketing, operations, product-management, productivity | https://github.com/anthropics/knowledge-work-plugins | none (auto-update) |
 | `anthropic-agent-skills`: document-skills (docx, pdf, pptx, xlsx) | https://github.com/anthropics/skills | none (auto-update) |
-| `cloudflare` | https://github.com/cloudflare/skills (setup prompt: https://developers.cloudflare.com/agent-setup/prompt.md) | `ref` SHA |
-| `impeccable` | https://github.com/pbakaus/impeccable | `ref` SHA |
-| `taste-skill` | https://github.com/Leonxlnx/taste-skill | `ref` SHA |
+| `cloudflare` | https://github.com/cloudflare/skills (setup prompt: https://developers.cloudflare.com/agent-setup/prompt.md) | none (auto-update) |
+| `impeccable` | https://github.com/pbakaus/impeccable | none (auto-update) |
+| `taste-skill` | https://github.com/Leonxlnx/taste-skill | none (auto-update) |
 | `text-to-cad` (marketplace `earthtojake`) | https://github.com/earthtojake/text-to-cad, installer https://texttocad.dev/install.sh | moving `ref: latest`, plus its own updater |
-| `runpod` | https://github.com/runpod/runpod-plugins-official | `ref` SHA |
+| `runpod` | https://github.com/runpod/runpod-plugins-official | none (auto-update) |
 | `chrome-devtools` MCP server | https://www.npmjs.com/package/chrome-devtools-mcp | version in the `claude mcp add` command under Plugin updates |
 | `deep-research` | claude.ai skill, downloaded October 2026; no public source | gitignored local copy |
 
@@ -153,15 +151,23 @@ Claude reads its setup from two places, and each app reads one of them:
 
 A cloud thread doesn't read `~/.claude` or a repository's `.claude/settings.json` hooks, permission rules and `env`, and it has no locally installed plugin. Checked in a Projects thread on 2026-12-09 against [the Projects docs](https://code.claude.com/docs/en/claude-projects#what-threads-pick-up-from-your-repositories).
 
-**The `ruhalis` marketplace.** `.claude-plugin/marketplace.json` turns this repository into a plugin marketplace with three plugins. Each has the repository root as its source and lists its files where they already live, so nothing is copied and an edit to a skill reaches both sides:
+**The `ruhalis` marketplace.** `.claude-plugin/marketplace.json` turns this repository into a plugin marketplace with two plugins:
 
-| Plugin | Contents |
-| :- | :- |
-| `ruhalis-core` | `esp-idf`, `human-voice`, `isaac`, `led-animation`, `motor-bench`, `pcb-design`, `rl-advisor`, `shopping`, and the four agents |
-| `emil-design` | Emil Kowalski's 20 skills, from the pinned submodule |
-| `anatomy` | the `anatomy` skill, from the pinned submodule |
+| Plugin | Contents | Local Claude Code |
+| :- | :- | :- |
+| `ruhalis-core` | `esp-idf`, `human-voice`, `isaac`, `led-animation`, `motor-bench`, `pcb-design`, `rl-advisor`, `shopping`, and the four agents, listed where they live in this repo, so an edit reaches both sides | not installed: the same skills are linked, and both copies would load (`settings.json` sets it to `false`) |
+| `anatomy` | the `anatomy` skill, fetched from `wheresryan22/anatomy` at its latest commit, because the author publishes no marketplace | installed, `anatomy@ruhalis` |
 
-To put them on the account: [Customize > Plugins](https://claude.ai/customize/plugins), **Add > Add marketplace**, enter `ruhalis/claude-code-config`, then add the three plugins. Turn on **Sync automatically** to take each push to `main`, or use **Check for updates**. Plugin skills are namespaced, such as `ruhalis-core:shopping`. Don't install these plugins in local Claude Code: the same skills are already linked there, and both copies would load.
+**Third-party skills come from their authors.** A skill set whose author publishes a plugin marketplace is added from that marketplace, on the account and on the Mac, so it updates from the source; the `ruhalis` marketplace carries only Arlan's own skills plus a pointer for a skill with no marketplace of its own (`anatomy`). Checked on 2026-12-10: Emil Kowalski ships one (`emilkowalski/skills`, plugin `emil`); `anatomy` doesn't.
+
+Marketplaces to add on the account, in [Customize > Plugins](https://claude.ai/customize/plugins), **Add > Add marketplace**:
+
+| Enter | Then install | Note |
+| :- | :- | :- |
+| `ruhalis/claude-code-config` | `ruhalis-core`, `anatomy` | already added since 2026-12-09; remove its old `emil-design` plugin |
+| `emilkowalski/skills` | `emil` | Emil Kowalski's own marketplace; replaces `emil-design` |
+
+Anthropic's catalog is built in, so the account needs no marketplace for Anthropic's plugins. Turn on **Sync automatically** on each added marketplace, or use **Check for updates**. Plugin skills are namespaced, such as `ruhalis-core:shopping` and `emil:animate`.
 
 `isaac`, `pcb-design`, `led-animation` and `motor-bench` are in the plugin too, but their scripts need KiCad, Isaac Sim or a board, which a cloud thread lacks: in chat and cloud threads they serve for reading and planning, and runs go to a thread on the Mac.
 
@@ -169,7 +175,7 @@ Left out on purpose:
 
 - `deep-research` is Anthropic's skill; the account already has it.
 - `CLAUDE.md`, the output style, the guard hook, `settings.json`, the status line and the LSPs: chat ignores them and a cloud thread can't load them. The rules a thread needs are in `adapters/claude-ai/project-instructions.md`; paste it into each project's instructions. The Project coordinator does the orchestrator's job, so the output style has no counterpart there.
-- The third-party plugins in `settings.json` (`cloudflare`, `runpod`, `impeccable`, `taste-skill`, `text-to-cad` and the rest) stay local and pinned. Their MCP servers act on live accounts or need a login on the Mac, and an account marketplace follows its branch rather than a reviewed commit.
+- The third-party tool plugins in `settings.json` (`cloudflare`, `runpod`, `impeccable`, `taste-skill`, `text-to-cad`) stay local. Their MCP servers act on live accounts or need a login on the Mac, `impeccable` runs its engine binary on every edit, and `text-to-cad` needs its local CAD server.
 
 **Account plugins.** The account keeps its own set of Anthropic plugins, separate from the local marketplace installs. Remove `sales` and `small-business` there too (Customize > Plugins > the plugin > Remove), or about 84 sales and shop skills load in every chat and cloud thread.
 

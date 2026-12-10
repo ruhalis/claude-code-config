@@ -12,6 +12,7 @@
   },
   "outputStyle": "orchestrator",
   "enabledPlugins": {
+    "anatomy@ruhalis": true,
     "clangd-lsp@claude-plugins-official": true,
     "claude-md-management@claude-plugins-official": true,
     "cloudflare@cloudflare": true,
@@ -19,6 +20,7 @@
     "design@knowledge-work-plugins": true,
     "desktop-commander@claude-plugins-official": true,
     "document-skills@anthropic-agent-skills": true,
+    "emil@emilkowalski": true,
     "engineering@knowledge-work-plugins": true,
     "enterprise-search@knowledge-work-plugins": true,
     "finance@knowledge-work-plugins": true,
@@ -32,6 +34,7 @@
     "product-management@knowledge-work-plugins": true,
     "productivity@knowledge-work-plugins": true,
     "pyright-lsp@claude-plugins-official": true,
+    "ruhalis-core@ruhalis": false,
     "runpod@runpod": true,
     "session-report@claude-plugins-official": true,
     "skill-creator@claude-plugins-official": true,
@@ -63,30 +66,44 @@
     "cloudflare": {
       "source": {
         "source": "github",
-        "repo": "cloudflare/skills",
-        "ref": "cbf893b954222276bf1af57e5f23379231e0efb9"
-      }
+        "repo": "cloudflare/skills"
+      },
+      "autoUpdate": true
+    },
+    "emilkowalski": {
+      "source": {
+        "source": "github",
+        "repo": "emilkowalski/skills"
+      },
+      "autoUpdate": true
     },
     "impeccable": {
       "source": {
         "source": "github",
-        "repo": "pbakaus/impeccable",
-        "ref": "2fc5e1459efbbf06d92c7306517c286bf12490cf"
-      }
+        "repo": "pbakaus/impeccable"
+      },
+      "autoUpdate": true
     },
     "taste-skill": {
       "source": {
         "source": "github",
-        "repo": "Leonxlnx/taste-skill",
-        "ref": "952435f63acece7d2fcb4b4d3c1786c1c43603e0"
-      }
+        "repo": "Leonxlnx/taste-skill"
+      },
+      "autoUpdate": true
     },
     "runpod": {
       "source": {
         "source": "github",
-        "repo": "runpod/runpod-plugins-official",
-        "ref": "532ffe053e0a5180d9a0f14b0779d1dbea4b005f"
-      }
+        "repo": "runpod/runpod-plugins-official"
+      },
+      "autoUpdate": true
+    },
+    "ruhalis": {
+      "source": {
+        "source": "github",
+        "repo": "ruhalis/claude-code-config"
+      },
+      "autoUpdate": true
     }
   },
   "syncClaudeAiPlugins": false,
