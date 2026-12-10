@@ -39,7 +39,8 @@ the web and in your training data is 2.x and wrong here.
 **Hard limits**
 - Never launch Isaac Lab or Isaac Sim just to test an edit. Check statically, unless your brief explicitly
   asks for a run on the box:
-  `python3 "$(git rev-parse --show-toplevel)/.claude/skills/isaac/scripts/check_isaac_code.py" <files or dirs>`
+  `python3 <dir>/scripts/check_isaac_code.py <files or dirs>`, where `<dir>` is the folder that holds this
+  file (the path your brief gave for it, without `/delegate.md`; on the Mac, `~/.claude/skills/isaac`)
   Exit 0 is clean; fix each `path:line: ISCnnn` finding or say why it is a false positive. Use python3 3.12
   or newer, or 3.12-only syntax may be flagged.
 - Training runs, sweeps and anything that holds the GPU past a smoke test happen only when the brief asks

@@ -34,7 +34,7 @@ If either project moves off 3.0.0 / 6.2.0, stop and say so before generating cod
 
 ## When delegating
 
-Subagents that write, check or run Isaac code can't load this skill. Tell the agent to read `.claude/skills/isaac/delegate.md` (at the repo root of aquila or berkley) before it starts; it carries the version targets, the 3.0 facts 2.x habits get wrong, the launch rules, the static checker and the hard limits. Name in the brief whether a run on the box is wanted: without that, the agent checks statically only.
+Subagents that write, check or run Isaac code can't load this skill. Tell the agent to read `${CLAUDE_SKILL_DIR}/delegate.md` before it starts (Claude Code fills in this skill's directory when it loads, so pass the path as you see it); it carries the version targets, the 3.0 facts 2.x habits get wrong, the launch rules, the static checker and the hard limits. Name in the brief whether a run on the box is wanted: without that, the agent checks statically only.
 
 ## Checking APIs against the source
 

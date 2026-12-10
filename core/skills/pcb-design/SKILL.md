@@ -6,7 +6,7 @@ compatibility: Claude Code on macOS. KiCad 10 as /Applications/KiCad/KiCad.app (
 
 # PCB design
 
-Project skill for boards the user designs. Two modes share one set of gates:
+Skill for boards the user designs. Two modes share one set of gates:
 
 - **Design.** The board is code: Zener (`.zen`) is the source, Diode's `pcb` CLI generates the KiCad 10 project, and the project's own tools place and route. Read `references/authoring.md`.
 - **Review.** Any KiCad 10 project, hand-drawn or generated, checked read-only through `kicad-cli`. Read `references/review.md`.
@@ -47,7 +47,7 @@ Review mode enters at gate 3 with the board as it is and runs 3, 5, 6 and, on re
 
 ## Files
 
-Scripts locate their own directory. Run them from the project root by the installed path, `.claude/skills/pcb-design/scripts/<name>`.
+Scripts locate their own directory. Run them from the project root as `${CLAUDE_SKILL_DIR}/scripts/<name>`; `${CLAUDE_SKILL_DIR}` is this skill's directory, filled in when the skill loads. The references and `delegate.md` write it as `~/.claude/skills/pcb-design`, where install.sh links it on the Mac; if the path filled in here is a different one, use that, and give it to agents in the brief along with `delegate.md`.
 
 | File | Use |
 |---|---|
@@ -81,8 +81,8 @@ The Diode files are Diode's own agent skills, copied verbatim (MIT, `references/
 ## Who runs what
 
 - **Authoring rounds** (writing Zener, regenerating, placing, routing, looking at renders) are design iteration: the Fable agent doing the design runs them and looks at the result.
-- **Gate runs** whose result is pass or fail (`erc_drc.sh`, `pin_diff.py`, `parts_check.py`, `fab_export.sh`, `selftest.sh`) go to `verifier` from the main session, with `delegate.md` named in the brief.
-- **The datasheet review** at gate 3 goes to a reviewer in a fresh context that has not seen the author's reasoning: `deep-reasoner`, briefed with `delegate.md`. It is a different model from the same maker, which is weaker independence than a reviewer from another maker; if the user has one, its findings go into the same table.
+- **Gate runs** whose result is pass or fail (`erc_drc.sh`, `pin_diff.py`, `parts_check.py`, `fab_export.sh`, `selftest.sh`) go to `verifier` from the main session, with `${CLAUDE_SKILL_DIR}/delegate.md` named in the brief.
+- **The datasheet review** at gate 3 goes to a reviewer in a fresh context that has not seen the author's reasoning: `deep-reasoner`, briefed with `${CLAUDE_SKILL_DIR}/delegate.md`. It is a different model from the same maker, which is weaker independence than a reviewer from another maker; if the user has one, its findings go into the same table.
 - **Defect ledger.** Append every defect to the project's ledger (aquila: `hardware/DEFECTS.md`) as `date | board | gate that caught it | defect | fix`, including what the fab's checks and the bench find later. It is the only record of which gates earn their cost.
 
 ## Not yet verified

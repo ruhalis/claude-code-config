@@ -35,7 +35,7 @@ Shell variables do not persist between Bash calls, so every block below first se
 ### 0. Environment, once per session
 
 ```bash
-bash .claude/skills/pcb-design/scripts/check_kicad.sh
+bash ~/.claude/skills/pcb-design/scripts/check_kicad.sh
 ```
 
 Exit 0: go. Exit 1: KiCad missing, wrong major, or no python3: stop, quote the output, say KiCad comes from kicad.org as an app bundle. Never `brew install` it. The `pdftoppm`, `ipc api`, `pcb` and `ngspice` lines are informational; the script reports where `pcb` is and never runs it.
@@ -43,7 +43,7 @@ Exit 0: go. Exit 1: KiCad missing, wrong major, or no python3: stop, quote the o
 A `WARNING: differs from pin` line (another patch or minor) runs the self-test before anything else:
 
 ```bash
-bash .claude/skills/pcb-design/scripts/selftest.sh
+bash ~/.claude/skills/pcb-design/scripts/selftest.sh
 ```
 
 Exit 0: every assertion passed; carry on and say the pin differs. Exit 1: quote the FAIL lines and stop. It checks the scripts against a 10.0.5 fixture and cannot see a changed kicad-cli output. Before `kicad-version` is bumped, run the known project, aquila's `core` board at `~/projects/aquila/hardware/boards/core/eda` (mcu `U11`), through the new kicad-cli. Copy it with its library depth kept (no `review/` comes along, so nothing from the old kicad-cli is read back), run steps 1, 2, 4 and 5 on the copy with `--header ~/projects/aquila/hardware/boards/core/core_pins.h` read in place, and compare with what 10.0.5 gave on 2026-11-17:
@@ -74,7 +74,7 @@ The `## Hardware` section, the pin header, the design note, `BOM.md`, the MCU fa
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/export_review.sh sch "$B"
+bash ~/.claude/skills/pcb-design/scripts/export_review.sh sch "$B"
 ```
 
 It writes `review/board.net` (kicadsexpr), `review/bom.csv` (grouped by value, footprint and LCSC, no ranges) and `review/schematic.pdf`. The old `board.net` is deleted first, and the new one's sha256 is recorded in `review/gate.json` with the hashes the sheets had before the export; the pin-diff gate in step 7 passes only on that netlist, so re-run this step after every schematic change. It then rasterises each page with `pdftoppm -r 200 -png` into `review/png/`: `schematic-p<N>.png` for the whole sheet and, over its drawn area, overlapping crops of about a megapixel, `schematic-p<N>-r<row>c<col>.png`. A dense sheet read as one image loses pin numbers and values; the crops keep them. Read the page PNG for the layout, then the crops; never describe a schematic you have not looked at. Each finding cites the crop it was read from (`review/png/schematic-p1-r2c3.png`). Exit 1: misuse, not exactly one `.kicad_pro` in the directory (pass the `.kicad_pro` instead), an export failed, or a sheet changed during the export (no netlist is kept; save the sheets and run it again). No pdftoppm (the script says so): read the PDF. For a closer look at one spot, crop at 400 dpi; `-x -y -W -H` are pixels at that resolution, so twice the position in the 200-dpi page PNG:
@@ -88,7 +88,7 @@ B=hardware/<b>
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/erc_drc.sh erc "$B/<b>.kicad_sch"
+bash ~/.claude/skills/pcb-design/scripts/erc_drc.sh erc "$B/<b>.kicad_sch"
 ```
 
 Exit 0 clean; 5 violations (any severity); 3 the schematic did not load, and nothing is recorded (quote the reason; a missing library table or a moved sheet is fixed in the project, never by editing the file until it loads); 1 misuse, including a file of the wrong type (`erc` takes a `.kicad_sch`, `drc` a `.kicad_pcb`, both a `.kicad_pro`). Each error becomes a fix in the source (the `.zen` for a board authored as code, the user's KiCad GUI for a hand-drawn one) or an exclusion the user sets by name. The script also prints `disabled checks:`, `downgraded checks:` and `exclusions:`; report all three lines with the counts. `downgraded checks:` lists the `.kicad_pro` rules below KiCad 10's default severity (and, for DRC, `.kicad_dru` rules at `warning`, printed only). A rule of the critical set below its floor is marked `critical: blocks`, makes the script exit 5 and blocks step 7: for ERC `pin_not_connected` and `power_pin_not_driven` below `error`, `pin_to_pin` at `ignore`; for DRC `unconnected_items`, `clearance`, `shorting_items`, `tracks_crossing`, `copper_edge_clearance` and `hole_clearance` below `error`, and the parity rules (`duplicate_footprints`, `extra_footprint`, `missing_footprint`, `net_conflict`, `footprint_symbol_mismatch`, `footprint_symbol_field_mismatch`) at `ignore`. A report that is not a kicad-cli report on the file checked (no `source` naming it, an array missing) is not recorded: exit 1, and step 7 reads the check as not run. KiCad ships with a few checks ignored, so the list is rarely empty: what matters is a check that is off beyond the project's baseline, or any exclusion. Aquila's `core` board on 2026-11-27, all KiCad defaults with 0 exclusions: ERC `single_global_label`, `four_way_junction`, `simulation_model_issue`, `footprint_filter`; DRC `missing_courtyard`, `track_not_centered_on_via`, `tuning_profile_track_geometries`, `footprint_filters_mismatch`, `footprint_type_mismatch`. Warnings are triaged one by one, not dismissed as a class: the script lists each one with the symbols and pins involved, up to 20 per severity; the rest are in the JSON. The step-3 checklist reads this result.
@@ -101,7 +101,7 @@ Walk `references/schematic-review.md` against the netlist, the PDF, the header, 
 
 ```bash
 B=hardware/<b>
-python3 .claude/skills/pcb-design/scripts/pin_diff.py --netlist "$B/review/board.net" --header <pins:> --mcu <mcu:> --record "$B" > "$B/review/pin_diff.txt"; echo "exit $?"; cat "$B/review/pin_diff.txt"
+python3 ~/.claude/skills/pcb-design/scripts/pin_diff.py --netlist "$B/review/board.net" --header <pins:> --mcu <mcu:> --record "$B" > "$B/review/pin_diff.txt"; echo "exit $?"; cat "$B/review/pin_diff.txt"
 ```
 
 The table is kept in `review/pin_diff.txt`, and `--record` writes the counts and the hashes of the sheets, the header and the netlist into `review/gate.json`, which step 7 reads. Exit 2 means at least one error row; paste the table. Exit 1 is misuse or a file it could not parse, including a `#define PIN_` line whose value it cannot resolve (it names each line). The header contract is flat `#define PIN_* <value>` lines (aquila's `core_pins.h`), the value a decimal or `0x` number or `GPIO_NUM_<n>`, bare, parenthesised or cast (`((gpio_num_t)21)`); `GPIO_NUM_NC` or `-1` is an `NC` info row. A header with `#if` branches or struct initialisers (athena's `board_pins.h`) is out of scope: say so and ask for a flat header or a `--pinmap`. GPIO35 to 37 follow the module variant in the MCU symbol's value: an octal-PSRAM code (R8, R16V) makes them `RESERVED` errors, a quad-PSRAM (R2) or no-PSRAM code frees them, a value without an ordering code keeps them `CAUTION` with the variant named unknown. When the value does not carry the code, pass `--psram octal|quad|none` from the BOM or the design note, never from a guess. KiCad 10 netlists write pin functions as `NAME_<pad>` (`USB_D-_13`); `pin_diff.py` strips the suffix, maps `IOn` by regex and `USB_D-`/`USB_D+`/`RXD0`/`TXD0` by built-in alias. If the unmapped line lists any of those four, stop and report. A symbol whose pin names carry no GPIO number needs `--pinmap pad,gpio`. Skip the step and say so when the project has no pin header yet.
@@ -110,7 +110,7 @@ The table is kept in `review/pin_diff.txt`, and `--record` writes the counts and
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/erc_drc.sh drc "$B/<b>.kicad_pcb"
+bash ~/.claude/skills/pcb-design/scripts/erc_drc.sh drc "$B/<b>.kicad_pcb"
 ```
 
 Runs with `--schematic-parity` on the zone fills saved in the board, then again with zones refilled in memory into `review/drc_refilled.json`. Any `unconnected_items` or parity issue blocks step 7. If the script prints `zone fills are stale`, that is a finding: the zones are refilled and the board saved (the project's layout tool for a board authored as code; Edit > Fill All Zones, B, in the GUI for a hand-drawn one), and step 7 waits until the saved board passes without refill. `--refill-zones` here and `--check-zones` in steps 6 and 7 refill in memory only; the board file is never saved. Each run prints one line, `violations=N (errors=N) unconnected=N parity=N`: quote both. Exit codes as in step 2, and 5 also when either run has an error-severity violation, an unconnected item or a parity issue. ERC and DRC each record their counts and the hashes their inputs had when the run started in `review/gate.json`, and only for a completed run: a kicad-cli exit other than 0 or 5, or a file saved during the run, records nothing (exit 1, or 3 kept), and step 7 reads the check as not run.
@@ -119,7 +119,7 @@ Runs with `--schematic-parity` on the zone fills saved in the board, then again 
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/export_review.sh pcb "$B"
+bash ~/.claude/skills/pcb-design/scripts/export_review.sh pcb "$B"
 ```
 
 It writes `review/stats.json`; `front.pdf` (F.Cu, F.Silkscreen, Edge.Cuts) and `back.pdf` (the B side, mirrored as seen from below), each one page with the board autoscaled (`--mode-single --scale 0`: the board's longer side fits the page, so aquila's 44 × 60 mm board fills the height and about a third of the A4-landscape width; at scale 1 it is a thumbnail in a corner, and the crops carry the detail either way); one `inner_In<n>.Cu.pdf` per inner copper layer in the board's `(layers ...)` header; `render_top.png` and `render_bottom.png`. Every PDF plots zones refilled in memory (`--check-zones`). Then the same 200-dpi page PNGs and crops as in step 1 go to `review/png/` (`front-p1-r1c1.png`, `inner_In1.Cu-p1-r1c1.png`, ...). Read the renders for placement and the crops for copper, planes and silkscreen, then walk `references/layout-review.md`. Same report format as step 3, each finding citing its crop or render. Placement and routing quality are the user's judgement; report what the exports show.
@@ -137,7 +137,7 @@ If the project has an `ORDER.md` (earlier order fields, delivery country, fab ro
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/fab_export.sh "$B/<b>.kicad_pcb" "$B/<b>.kicad_sch" "$B/fab/<date>"
+bash ~/.claude/skills/pcb-design/scripts/fab_export.sh "$B/<b>.kicad_pcb" "$B/<b>.kicad_sch" "$B/fab/<date>"
 ```
 
 The script plots with zones refilled in memory. It exits 1 when the gerber set is not exactly one file per requested layer (named as the job file lists them, so a renamed inner layer is fine) plus drill, map and job file, when a BOM cell holds a designator range, or when a BOM designator with an LCSC number has no CPL row. It prints both designator differences; CPL-only rows (fiducials, logos: footprints excluded from the BOM) are listed, not failed. Then fill the pre-upload table in `references/jlcpcb-order.md`: copper layer count equals the `fab:` line, Edge.Cuts and drill present, every BOM designator with an LCSC number in the CPL and no ranges, BOM-only and CPL-only rows listed and explained, every BOM row without an LCSC number explained, CPL rows with an LCSC number equal the assembled parts and the other BOM parts are listed as hand-soldered, the delivery country offers PCBA, rotation caveat stated.
@@ -165,7 +165,7 @@ rsync -a --exclude .history --exclude review --exclude fab "$B" "$S/"; echo "$S/
 
 ```bash
 B=hardware/<b>
-bash .claude/skills/pcb-design/scripts/fab_diff.sh "$B/fab/<old>" "$B/fab/<new>"
+bash ~/.claude/skills/pcb-design/scripts/fab_diff.sh "$B/fab/<old>" "$B/fab/<new>"
 ```
 
 Exit 0 ends `identical except timestamps and G04 comments`: nothing a fab reads changed. Exit 2 names each file that differs, CPL moves and BOM part changes by designator, drill changes by diameter and hole type; the last line lists them (`identical except: cpl.csv, <b>-F_Cu.gtl`). The two manifests' source sha256 lines are printed for information and do not change the exit code. Every difference must be one the user intended; report the others. Exit 1: misuse. Tell the user which directory to upload, with its `MANIFEST.txt`.
