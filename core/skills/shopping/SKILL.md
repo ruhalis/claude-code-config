@@ -64,7 +64,7 @@ Update the profile's store notes (what worked, what blocked, who refused Kazakhs
 
 ## Script
 
-`python3 ~/.claude/skills/shopping/scripts/listing.py <subcommand>`, stdlib only, JSON Lines on stdout. Agents call it by this path.
+`python3 "${CLAUDE_SKILL_DIR}/scripts/listing.py" <subcommand>`, stdlib only, JSON Lines on stdout. `${CLAUDE_SKILL_DIR}` is this skill's directory, filled in when the skill loads, so the path works wherever the skill is installed; agents call the script by the filled-in path.
 
 - `page URL ...` or `page --file saved.html --url URL`: product or search page to products (title, price, currency, availability, SKU, MPN, brand) from schema.org JSON-LD, OpenGraph price tags or inline JSON; reports `blocked` with a reason for bot walls.
 - `shopify URL`: variant prices and stock for a Shopify store's product (untested on live stores; they rate-limit hard).
@@ -80,7 +80,7 @@ For each `general-purpose` agent:
 Shopping search for <item> delivered to Kazakhstan, city <city>. Hard specs: <list>. Budget: <KZT>.
 Your stores: <store list>. Read only these; another agent has the others.
 Read-only rules: never log in, open cart/checkout/account/order pages, add to cart, enter any address or payment data, or message a seller. In the browser (if you have it), read product and search pages only and never copy personal data shown on a page. A few requests per store; the script spaces them.
-Read listings with `python3 ~/.claude/skills/shopping/scripts/listing.py page <url>` (Kaspi: `kaspi <id> --city <city id>`). Use the browser only for stores the script reports blocked or that are browser-only: <list or "none">. If you have no browser tools, return those URLs unread.
+Read listings with `python3 "${CLAUDE_SKILL_DIR}/scripts/listing.py" page <url>` (Kaspi: `kaspi <id> --city <city id>`). Use the browser only for stores the script reports blocked or that are browser-only: <list or "none">. If you have no browser tools, return those URLs unread.
 For each candidate return one row: store, seller, title, url, price, currency, shipping cost to KZ (or "unknown"), stock, delivery estimate and its source, spec check against each hard spec (pass/fail/unknown with the source), seller rating and reviews, risks (clone, restriction, used), checked-at time.
 Also return: stores that refuse Kazakhstan or the item, with the policy link; stores that blocked you.
 Report as a JSON array of rows plus those two lists, under 500 words. No recommendations; the main session compares.

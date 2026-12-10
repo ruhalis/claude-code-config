@@ -117,7 +117,7 @@ One short paragraph: what was built, whether it was flashed and to which port, a
 
 ## When delegating
 
-From the main session, builds, `size` and other checks go to `verifier`, and fix-and-rebuild work to `fast-executor` or `implementer`. They have Bash but not this skill, so paste the block below into the prompt with `<dir>` and `<port>` filled in, and add a line for any environment fix the project's `CLAUDE.md` names (a `PATH` or `PYTHONPATH` override, for one). The reader's path in it is the installed link, which any shell resolves. Flashing, erasing, resets and choosing the port stay with you.
+From the main session, builds, `size` and other checks go to `verifier`, and fix-and-rebuild work to `fast-executor` or `implementer`. They have Bash but not this skill, so paste the block below into the prompt with `<dir>` and `<port>` filled in, and add a line for any environment fix the project's `CLAUDE.md` names (a `PATH` or `PYTHONPATH` override, for one). The reader's path in it is `${CLAUDE_SKILL_DIR}`, which Claude Code fills in with this skill's directory when the skill loads, so copy the block as you see it. Flashing, erasing, resets and choosing the port stay with you.
 
 ```text
 ESP-IDF project at <dir>. Start every Bash call that runs idf.py or serial_tail.py with
@@ -129,7 +129,7 @@ encrypted-flash, dfu-flash, erase-flash, erase-otadata, efuse-*).
 Never run monitor, menuconfig, confserver, gdb* or openocd.
 Never edit ~/esp/esp-idf or managed_components/; never pip install, never run install.sh.
 Board logs only if this task asks for them, only through this command, never with --reset:
-  python "$HOME/.claude/skills/esp-idf/scripts/serial_tail.py" "<port>" -C "<dir>" --seconds 20
+  python "${CLAUDE_SKILL_DIR}/scripts/serial_tail.py" "<port>" -C "<dir>" --seconds 20
 On a failed build, quote the first line containing "error:", not the tail.
 ```
 
