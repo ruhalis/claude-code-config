@@ -17,7 +17,7 @@
 # Static: symlinks point into this repo (every skill globally, none left in a
 # project), live settings carry the hooks, the output style, the deny
 # list, the cache TTL and the subagent env, the unpinned plugin marketplaces and
-# the two upstream skill plugins (emil, anatomy), and none of the removed plugins; every
+# Emil's own marketplace, and none of the removed plugins; every
 # hook command exists; the status line is local-only; agent frontmatter pins the
 # models and effort the docs say are valid and no agent may call the advisor; the
 # guard hook decides correctly on synthetic input; skills pass check-skills.sh;
@@ -142,8 +142,8 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '([(.enabledPlugins // {}) | keys[] | split("@")[0]] + ((.extraKnownMarketplaces // {}) | keys)) | any(IN("kicad-happy","rea")) | not' "$f"
     check "$tag: cloudflare, impeccable, taste-skill and runpod follow their authors (no ref, autoUpdate on)" \
         jq -e '.extraKnownMarketplaces as $m | ["cloudflare","impeccable","taste-skill","runpod"] | all(. as $k | $m[$k].source.ref == null and $m[$k].autoUpdate == true)' "$f"
-    check "$tag: Emil's skills come from his marketplace and anatomy from ruhalis; ruhalis-core stays off (its skills are linked)" \
-        jq -e '.extraKnownMarketplaces.emilkowalski.source.repo == "emilkowalski/skills" and .extraKnownMarketplaces.emilkowalski.autoUpdate == true and .enabledPlugins["emil@emilkowalski"] == true and .extraKnownMarketplaces.ruhalis.source.repo == "ruhalis/claude-code-config" and .enabledPlugins["anatomy@ruhalis"] == true and .enabledPlugins["ruhalis-core@ruhalis"] != true' "$f"
+    check "$tag: Emil's skills come from his own marketplace, with auto-update" \
+        jq -e '.extraKnownMarketplaces.emilkowalski.source.repo == "emilkowalski/skills" and .extraKnownMarketplaces.emilkowalski.autoUpdate == true and .enabledPlugins["emil@emilkowalski"] == true' "$f"
     check "$tag: no permission rule for the removed plugins" \
         jq -e '[(.permissions // {}) | .allow?, .ask?, .deny? | .[]? | select(test("plugin_rea_|kicad-happy"))] | length == 0' "$f"
     check "$tag: desktop-commander's eight writing tools are on ask (the guard hook doesn't see them)" \

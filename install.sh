@@ -95,8 +95,10 @@ copy() {  # copy <src> <dst>
 # longer declares. subagentStatusLine is deprecated in favour of mods (agent-rows);
 # the plugins and marketplaces listed were removed from the setup on 2026-11-27;
 # the four marketplace refs were commit pins, dropped on 2026-12-10 so those
-# plugins follow their authors (a live ref would survive the recursive merge).
-JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref)'
+# plugins follow their authors (a live ref would survive the recursive merge);
+# the ruhalis marketplace and anatomy@ruhalis were local for a few minutes that
+# day (PR #8) before anatomy became a local clone.
+JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"])'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
@@ -528,23 +530,37 @@ esac
 printf '%sInstalling from %s%s\n' "$B" "$REPO_DIR" "$RST"
 [ "$DRY_RUN" = 1 ] && printf '%s(dry run — nothing will be written)%s\n' "$YEL" "$RST"
 
-# Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here. They
-# now come as plugins from their authors' repositories (emil@emilkowalski, and
-# anatomy@ruhalis, whose entry points at wheresryan22/anatomy), but a pull
-# leaves the old checkouts on disk, and core/skills/anatomy would still be
-# linked as a skill and load twice.
-retire_submodules() {
-    local d
+# Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here.
+# Emil's skills are now the plugin emil@emilkowalski from his own marketplace
+# (settings.json). anatomy's author publishes no marketplace, so it stays a
+# local-only skill: core/skills/anatomy is a gitignored clone of his repository,
+# made on the first run and fast-forwarded on every run, then linked like any
+# skill. A pull leaves the old submodule checkouts behind (their .git is a file
+# pointing into .git/modules); they are removed first, and anatomy re-cloned.
+ANATOMY_URL=https://github.com/wheresryan22/anatomy.git
+upstream_skills() {
+    local d a="$REPO_DIR/core/skills/anatomy"
     for d in core/skills/anatomy core/vendor/emilkowalski-skills; do
-        [ -e "$REPO_DIR/$d/.git" ] || continue
+        [ -f "$REPO_DIR/$d/.git" ] || continue
         git -C "$REPO_DIR" ls-files --error-unmatch -- "$d" >/dev/null 2>&1 && continue
-        say "remove retired submodule checkout $d (now a plugin from its author's repo)"
+        say "remove retired submodule checkout $d"
         [ "$DRY_RUN" = 1 ] || rm -rf "${REPO_DIR:?}/$d"
     done
     [ "$DRY_RUN" = 1 ] || rmdir "$REPO_DIR/core/vendor" 2>/dev/null || true
+    if [ -d "$a/.git" ]; then
+        say "pull anatomy from $ANATOMY_URL"
+        [ "$DRY_RUN" = 1 ] || git -C "$a" pull -q --ff-only ||
+            warn "anatomy did not fast-forward; left as it is (check $a by hand)"
+    elif [ -e "$a" ] || [ -L "$a" ]; then
+        warn "$a is not a git clone; left alone"
+    else
+        say "clone anatomy from $ANATOMY_URL"
+        [ "$DRY_RUN" = 1 ] || git clone -q --depth 1 "$ANATOMY_URL" "$a" ||
+            warn "anatomy clone failed; re-run install.sh when online"
+    fi
 }
 case " ${TOOLS[*]} " in
-    *" claude "*|*" skills "*) retire_submodules ;;
+    *" claude "*|*" skills "*) upstream_skills ;;
 esac
 
 for t in "${TOOLS[@]}"; do

@@ -9,6 +9,9 @@ Claude outputs/
 # Anthropic's claude.ai account skill, restored from a local copy; not ours to publish
 core/skills/deep-research/
 
+# wheresryan22/anatomy, cloned and pulled by install.sh; local Claude Code only
+core/skills/anatomy/
+
 # written by Claude Code into a mod's folder when it loads the mod
 adapters/claude/mods/*/.claude-plugin/types/
 adapters/claude/mods/*/tsconfig.json
