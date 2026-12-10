@@ -167,7 +167,7 @@ Marketplaces to add on the account, in [Customize > Plugins](https://claude.ai/c
 | `ruhalis/claude-code-config` | `ruhalis-core`, `anatomy` | already added since 2026-12-09; remove its old `emil-design` plugin |
 | `emilkowalski/skills` | `emil` | Emil Kowalski's own marketplace; replaces `emil-design` |
 
-Anthropic's catalog is built in, so the account needs no marketplace for Anthropic's plugins. Turn on **Sync automatically** on each added marketplace, or use **Check for updates**. Plugin skills are namespaced, such as `ruhalis-core:shopping` and `emil:animate`.
+Anthropic's catalog is built in, so the account needs no marketplace for Anthropic's plugins. claude.ai reads the repository without its submodules (as a GitHub archive does), so a relative-path entry must never point into a submodule: on 2026-12-10 the old `emil-design` and `anatomy` entries, which did, failed with "2 plugins failed validation". Turn on **Sync automatically** on each added marketplace, or use **Check for updates**. Plugin skills are namespaced, such as `ruhalis-core:shopping` and `emil:animate`.
 
 `isaac`, `pcb-design`, `led-animation` and `motor-bench` are in the plugin too, but their scripts need KiCad, Isaac Sim or a board, which a cloud thread lacks: in chat and cloud threads they serve for reading and planning, and runs go to a thread on the Mac.
 
