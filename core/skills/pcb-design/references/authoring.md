@@ -6,7 +6,7 @@ Design mode. The rules in `SKILL.md` apply to every step. Where the project's de
 
 - The session is on Claude Fable 5.2 or later at `high` effort.
 - `pcb --version`, recorded in the round's notes. A version newer than the one the design note names: read Diode's changelog for the releases in between before any write. Missing `pcb`: stop and give the user the install command; do not install it.
-- `bash .claude/skills/pcb-design/scripts/check_kicad.sh` exits 0.
+- `bash ~/.claude/skills/pcb-design/scripts/check_kicad.sh` exits 0.
 - `export KICAD_CLI=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli` in the same Bash call as every `pcb` command that needs KiCad; `kicad-cli` is not on `PATH`.
 - Read the repo's `## Hardware` section, the firmware pin header and the design note.
 - Checkpoint the board directory (the rule in `SKILL.md`).
@@ -25,7 +25,7 @@ Write the requirements and each part choice into the design note first, each wit
 - An LCSC number is not a Zener field. The project keeps it where its apply wrapper reads it (aquila: `lcsc.json` per board). Check stock and basic or extended status:
 
   ```bash
-  python3 .claude/skills/pcb-design/scripts/parts_check.py --bom <board dir>/review/bom.csv
+  python3 ~/.claude/skills/pcb-design/scripts/parts_check.py --bom <board dir>/review/bom.csv
   ```
 
 ## 3. Write the Zener (gate 3)

@@ -8,13 +8,12 @@ set -euo pipefail
 #   ./install.sh claude             install into one tool
 #   ./install.sh claude vscode      install into several
 #   ./install.sh vscode             merge the VS Code settings, install missing extensions
-#   ./install.sh skills             link only the skills (global and per-project)
+#   ./install.sh skills             link only the skills
 #   ./install.sh all                install into all tools, detected or not
 #   ./install.sh --dry-run all      print the plan, change nothing
 #
 # Layout:
-#   core/          source of truth: agents, skills (linked into ~/.claude/skills) and
-#                  optional-skills (linked into the projects named in its projects.txt)
+#   core/          source of truth: agents and skills (all linked into ~/.claude)
 #   adapters/claude/  CLAUDE.md + output-styles/ + statusline.sh + settings.json and
 #                  keybindings.json (both merged) + hooks/ + mods/ + bin/clangd
 #   adapters/vscode/  extensions.txt + settings.json (merged)
@@ -232,75 +231,24 @@ report_skills() {
     [ "$clean" = 0 ] || note "every core skill is linked from $*"
 }
 
-# Optional skills live in core/optional-skills and are linked only into the
-# projects that use them: <project>/.claude/skills/<name>. projects.txt maps
-# each skill to its project directories; one missing on this machine is skipped.
-# The link holds an absolute path of this machine, so it is listed in the
-# project's .git/info/exclude instead of being committed there.
-link_optional_skills() {
-    local map="$REPO_DIR/core/optional-skills/projects.txt" name dirs p src excl
-    [ -f "$map" ] || return 0
-    step "Optional skills -> projects"
-    while read -r name dirs; do
-        case "$name" in ''|'#'*) continue ;; esac
-        src="$REPO_DIR/core/optional-skills/$name"
-        [ -d "$src" ] || { warn "projects.txt names $name, which is not in core/optional-skills"; continue; }
-        for p in $dirs; do
-            p="${p/#\~/$HOME}"
-            [ -d "$p" ] || { note "$name: $p is not on this machine; skipped"; continue; }
-            backup "$p/.claude/skills/$name" "projects/$(basename "$p")"
-            link "$src" "$p/.claude/skills/$name"
-            excl=$(git -C "$p" rev-parse --git-path info/exclude 2>/dev/null) || continue
-            case "$excl" in /*) ;; *) excl="$p/$excl" ;; esac
-            grep -Fxq ".claude/skills/$name" "$excl" 2>/dev/null && continue
-            say "exclude .claude/skills/$name in $excl"
-            [ "$DRY_RUN" = 1 ] || {
-                mkdir -p "$(dirname "$excl")"
-                # a last line without its newline would be glued to the pattern
-                if [ -s "$excl" ] && [ -n "$(tail -c 1 "$excl")" ]; then printf '\n' >> "$excl"; fi
-                printf '%s\n' ".claude/skills/$name" >> "$excl"
-            }
-        done
-    done < "$map"
-    prune_optional_skills
-}
-
-physdir() { (cd "$1" 2>/dev/null && pwd -P); }  # physdir <dir> — its path with links resolved
-
-# prune_optional_skills — remove the optional-skill links projects.txt does not
-# name: a skill taken off a project's line, a skill deleted from
-# core/optional-skills (its link dangles), a project dropped from the map. A
-# dropped project is named nowhere, so the scan covers every project the map
-# names and the other directories beside it (its parent's children, one level).
+# Until 2026-12-10 some skills lived in core/optional-skills and were linked only
+# into the projects a projects.txt named, as <project>/.claude/skills/<name>, with
+# that path in the project's .git/info/exclude. Every skill is global now, so
+# those links dangle. clear_project_skill_links removes them from the projects
+# under ~/projects (where every mapped project was), with their exclude lines.
 # Only a symlink into core/optional-skills/ is removed; a real directory, a file
-# or a link elsewhere is the project's own. Its exact line in the project's git
-# exclude file goes with it. scripts/bench.sh runs the same scan.
-prune_optional_skills() {
-    local map="$REPO_DIR/core/optional-skills/projects.txt" name dirs p d c e t n excl
-    local keep=$'\n' seen=$'\n' cands=""
-    [ -f "$map" ] || return 0
-    while read -r name dirs; do
-        case "$name" in ''|'#'*) continue ;; esac
-        for p in $dirs; do
-            p="${p/#\~/$HOME}"
-            if [ -d "$p" ]; then keep+="$name"$'\t'"$(physdir "$p")"$'\n'; fi
-            for d in "$p" "$(dirname "$p")"/*/; do
-                [ -d "$d" ] || continue
-                c=$(physdir "$d") || continue
-                case "$seen" in *$'\n'"$c"$'\n'*) continue ;; esac
-                seen+="$c"$'\n'; cands+="$c"$'\n'
-            done
-        done
-    done < "$map"
-    while IFS= read -r c; do
-        [ -n "$c" ] || continue
+# or a link elsewhere is the project's own. scripts/bench.sh fails while one is left.
+clear_project_skill_links() {
+    local root="$HOME/projects" c e t n excl
+    [ -d "$root" ] || return 0
+    for c in "$root"/*/; do
+        c="${c%/}"
         for e in "$c"/.claude/skills/* "$c"/.claude/skills/.[!.]*; do
             [ -L "$e" ] || continue
             t=$(readlink "$e")
             case "$t" in "$REPO_DIR"/core/optional-skills/*) ;; *) continue ;; esac
             n="${e##*/}"
-            case "$keep" in *$'\n'"$n"$'\t'"$c"$'\n'*) continue ;; esac
-            say "link $(printf '%-7s' remove) $e -> ${t#"$REPO_DIR"/} ($([ -e "$e" ] && echo "not in projects.txt" || echo "dangling"))"
+            say "link $(printf '%-7s' remove) $e -> ${t#"$REPO_DIR"/} (now global in ~/.claude/skills)"
             [ "$DRY_RUN" = 1 ] || rm "$e"
             excl=$(git -C "$c" rev-parse --git-path info/exclude 2>/dev/null) || continue
             case "$excl" in /*) ;; *) excl="$c/$excl" ;; esac
@@ -308,7 +256,7 @@ prune_optional_skills() {
             say "unexclude .claude/skills/$n in $excl"
             [ "$DRY_RUN" = 1 ] || { awk -v l=".claude/skills/$n" '$0 != l' "$excl" > "$excl.tmp" && mv "$excl.tmp" "$excl"; }
         done
-    done <<< "$cands"
+    done
 }
 
 install_skills() {
@@ -316,7 +264,7 @@ install_skills() {
     step "Skills -> $c"
     skills_claude "$c"
     report_skills "$c"
-    link_optional_skills
+    clear_project_skill_links
 }
 
 # Lint core/skills. It only reports:
@@ -435,7 +383,7 @@ install_claude() {
 
     # skills — swept, except Claude Code's own synced/ and .trash/
     skills_claude "$dir/skills"
-    link_optional_skills
+    clear_project_skill_links
 
     # settings and keybindings are merged copies: Claude rewrites settings.json
     # in place (theme, model, effort, plugins), and a symlink would push that
