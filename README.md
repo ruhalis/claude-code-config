@@ -33,7 +33,7 @@ adapters/
   claude/                CLAUDE.md + output-styles/ + statusline.sh + settings.json + keybindings.json + hooks/ + mods/ + bin/clangd
   claude-ai/             project-instructions.md: the CLAUDE.md rules rewritten for Claude Projects cloud threads, pasted by hand
 .claude-plugin/marketplace.json   the "ruhalis" plugin marketplace that puts core/ skills and agents on the claude.ai account
-.claude-plugin/plugin.json        the ruhalis-core manifest (name only); claude.ai rejects a "./" plugin without it
+.claude-plugin/plugin.json        the ruhalis-core manifest (name and display fields); claude.ai rejects a "./" plugin without it
   vscode/                extensions.txt — extension IDs to install; settings.json — user settings (merged)
 scripts/               bench.sh, check-skills.sh, cleanup.sh
 ```
