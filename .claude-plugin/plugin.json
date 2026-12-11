@@ -1,0 +1,9 @@
+{
+  "name": "ruhalis-core",
+  "description": "Arlan's own skills and the four delegation agents from claude-code-config. The skill and agent paths are listed in this plugin's entry in marketplace.json.",
+  "author": {
+    "name": "Arlan Baikurazov",
+    "url": "https://github.com/ruhalis"
+  },
+  "license": "MIT"
+}
