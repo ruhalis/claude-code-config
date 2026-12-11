@@ -44,7 +44,12 @@
 # FAILs on a skill or agent path it lists that does not exist (a skill path must hold
 # SKILL.md), and on a git-tracked skill in core/skills or agent in core/agents that no
 # plugin lists, so a new skill reaches the claude.ai account too. Paths inside a submodule
-# that is not fetched are left to the skill checks above.
+# that is not fetched are left to the skill checks above. It also FAILs a "./" entry
+# whose plugin folder has no .claude-plugin/plugin.json of the same name, unless the
+# entry sets "strict": false: claude.ai's sync rejects that plugin ("requires
+# .claude-plugin/plugin.json or a top-level SKILL.md") although Claude Code loads it.
+# And it FAILs a listed agent whose frontmatter is not valid YAML, such as an unquoted
+# description that holds ': ': Claude Code reads it anyway, a strict parser does not.
 #
 # Exit 1 if anything failed.
 set -euo pipefail
@@ -503,6 +508,19 @@ def check_catalog(subs):
     for entry in cat.get("plugins", []):
         if entry.get("source") not in ("./", "."):
             continue
+        if entry.get("strict", True) is not False:
+            manifest = REPO / ".claude-plugin" / "plugin.json"
+            if not manifest.is_file():
+                bad.append(f"{entry.get('name')}: no .claude-plugin/plugin.json; claude.ai rejects a"
+                           f" \"./\" plugin without one (or without \"strict\": false on the entry)")
+            else:
+                try:
+                    mname = json.loads(manifest.read_text()).get("name")
+                except ValueError as e:
+                    mname = None
+                    bad.append(f".claude-plugin/plugin.json does not parse: {e}")
+                if mname is not None and mname != entry.get("name"):
+                    bad.append(f"{entry.get('name')}: .claude-plugin/plugin.json names {mname!r}")
         for key in listed:
             vals = entry.get(key, [])
             for v in [vals] if isinstance(vals, str) else vals:
@@ -515,6 +533,11 @@ def check_catalog(subs):
                 elif key == "agents" and not (path.is_file() and path.suffix == ".md"):
                     bad.append(f"{entry.get('name')}: {v} is not an agent .md file")
                 else:
+                    if key == "agents":
+                        try:
+                            frontmatter(path.read_text())
+                        except ValueError as e:
+                            bad.append(f"{entry.get('name')}: {v} frontmatter: {e}")
                     listed[key].add(path.resolve())
     for skill, root in sorted(global_skills.items()):
         if tracked(root) and root.exists() and root.resolve() not in listed["skills"]:
