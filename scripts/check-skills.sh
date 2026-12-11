@@ -41,15 +41,16 @@
 #     A project path to a skill this repo doesn't have is the project's own; skipped.
 #
 # On a full run (no skill names given) the plugin catalog, .claude-plugin/marketplace.json,
-# FAILs on a skill or agent path it lists that does not exist (a skill path must hold
-# SKILL.md), and on a git-tracked skill in core/skills or agent in core/agents that no
-# plugin lists, so a new skill reaches the claude.ai account too. Paths inside a submodule
-# that is not fetched are left to the skill checks above. It also FAILs a "./" entry
-# whose plugin folder has no .claude-plugin/plugin.json of the same name, unless the
-# entry sets "strict": false: claude.ai's sync rejects that plugin ("requires
-# .claude-plugin/plugin.json or a top-level SKILL.md") although Claude Code loads it.
-# And it FAILs a listed agent whose frontmatter is not valid YAML, such as an unquoted
-# description that holds ': ': Claude Code reads it anyway, a strict parser does not.
+# is checked against what claude.ai's marketplace sync accepts, which is stricter than
+# Claude Code. For each entry with a relative source: the source may not be the repo
+# root (the whole repo would be the plugin, adapters/ included); the plugin folder needs
+# .claude-plugin/plugin.json of the entry's name unless the entry sets "strict": false
+# ("requires .claude-plugin/plugin.json or a top-level SKILL.md"); every skill path it
+# lists or finds in its skills/ folder must hold SKILL.md, and every agent it lists or
+# finds in agents/ must have strict-YAML frontmatter (an unquoted ': ' fails). A
+# git-tracked skill in core/skills or agent in core/agents that no plugin holds FAILs,
+# so a new skill reaches the claude.ai account too. Paths inside a submodule that is
+# not fetched are left to the skill checks above.
 #
 # Exit 1 if anything failed.
 set -euo pipefail
@@ -493,8 +494,11 @@ def tracked(path):
 
 
 def check_catalog(subs):
-    """FAIL messages for the plugin catalog: a listed path that is missing, or a tracked
-    skill or agent that no plugin with a "./" source lists."""
+    """FAIL messages for the plugin catalog. For each entry with a relative source: the
+    plugin folder must hold .claude-plugin/plugin.json of the entry's name (unless
+    "strict": false), may not be the repo root, and every skill and agent it lists, or
+    finds in its skills/ and agents/ folders, must exist with strict-YAML frontmatter.
+    Every tracked skill in core/skills and agent in core/agents must be in a plugin."""
     import json
     rel = CATALOG.relative_to(REPO)
     if not CATALOG.is_file():
@@ -506,45 +510,61 @@ def check_catalog(subs):
     listed = {"skills": set(), "agents": set()}
     bad = []
     for entry in cat.get("plugins", []):
-        if entry.get("source") not in ("./", "."):
+        src, name = entry.get("source"), entry.get("name")
+        if not isinstance(src, str) or not (src == "." or src.startswith("./")):
             continue
+        root = (REPO / src).resolve()
+        if root == REPO.resolve():
+            bad.append(f"{name}: source {src!r} makes the whole repo the plugin; claude.ai then checks"
+                       " adapters/ (hooks, bin/, a nested plugin) too. Point it at the plugin's folder")
+            continue
+        if not root.is_dir():
+            bad.append(f"{name}: source {src} is not a folder")
+            continue
+        manifest = root / ".claude-plugin" / "plugin.json"
+        mrel = manifest.relative_to(REPO)
         if entry.get("strict", True) is not False:
-            manifest = REPO / ".claude-plugin" / "plugin.json"
             if not manifest.is_file():
-                bad.append(f"{entry.get('name')}: no .claude-plugin/plugin.json; claude.ai rejects a"
-                           f" \"./\" plugin without one (or without \"strict\": false on the entry)")
+                bad.append(f"{name}: no {mrel}; claude.ai rejects a relative-source plugin without"
+                           " one (or without \"strict\": false on the entry)")
             else:
                 try:
                     mname = json.loads(manifest.read_text()).get("name")
                 except ValueError as e:
                     mname = None
-                    bad.append(f".claude-plugin/plugin.json does not parse: {e}")
-                if mname is not None and mname != entry.get("name"):
-                    bad.append(f"{entry.get('name')}: .claude-plugin/plugin.json names {mname!r}")
+                    bad.append(f"{mrel} does not parse: {e}")
+                if mname is not None and mname != name:
+                    bad.append(f"{name}: {mrel} names {mname!r}")
         for key in listed:
-            vals = entry.get(key, [])
-            for v in [vals] if isinstance(vals, str) else vals:
-                path = REPO / v
+            vals = entry.get(key)
+            if vals is None:
+                d = root / key
+                paths = (sorted(x for x in d.iterdir() if x.is_dir()) if key == "skills"
+                         else sorted(d.glob("*.md"))) if d.is_dir() else []
+                items = [(str(x.relative_to(REPO)), x) for x in paths]
+            else:
+                items = [(v, root / v) for v in ([vals] if isinstance(vals, str) else vals)]
+            for v, path in items:
                 sub = in_submodule(path, subs)
                 if sub and not subs[sub]:
                     continue
                 if key == "skills" and not (path / "SKILL.md").is_file():
-                    bad.append(f"{entry.get('name')}: {v} holds no SKILL.md")
+                    bad.append(f"{name}: {v} holds no SKILL.md")
                 elif key == "agents" and not (path.is_file() and path.suffix == ".md"):
-                    bad.append(f"{entry.get('name')}: {v} is not an agent .md file")
+                    bad.append(f"{name}: {v} is not an agent .md file")
                 else:
                     if key == "agents":
                         try:
                             frontmatter(path.read_text())
                         except ValueError as e:
-                            bad.append(f"{entry.get('name')}: {v} frontmatter: {e}")
+                            bad.append(f"{name}: {v} frontmatter: {e}")
                     listed[key].add(path.resolve())
-    for skill, root in sorted(global_skills.items()):
-        if tracked(root) and root.exists() and root.resolve() not in listed["skills"]:
-            bad.append(f"core/skills/{skill} is in no plugin; add it to a plugin's skills in {rel}")
+    for skill, sroot in sorted(global_skills.items()):
+        if tracked(sroot) and sroot.exists() and sroot.resolve() not in listed["skills"]:
+            bad.append(f"core/skills/{skill} is in no plugin; add it to a plugin in {rel}")
     for agent in sorted((REPO / "core" / "agents").glob("*.md")):
         if tracked(agent) and agent.resolve() not in listed["agents"]:
-            bad.append(f"core/agents/{agent.name} is in no plugin; add it to a plugin's agents in {rel}")
+            bad.append(f"core/agents/{agent.name} is in no plugin; add it to a plugin in {rel}")
     return bad
 
 

@@ -1,0 +1,9 @@
+{
+  "name": "ruhalis-core",
+  "description": "Arlan's own skills and the four delegation agents from claude-code-config. The plugin root is core/, so Claude loads core/skills and core/agents by their default folder names.",
+  "author": {
+    "name": "Arlan Baikurazov",
+    "url": "https://github.com/ruhalis"
+  },
+  "license": "MIT"
+}
