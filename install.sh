@@ -97,7 +97,7 @@ copy() {  # copy <src> <dst>
 # the four marketplace refs were commit pins, dropped on 2026-12-10 so those
 # plugins follow their authors (a live ref would survive the recursive merge);
 # the ruhalis marketplace and anatomy@ruhalis were local for a few minutes that
-# day (PR #8) before anatomy became a local clone.
+# day (PR #8) before anatomy became a local install.
 JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"])'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
@@ -203,10 +203,11 @@ link_skills() {  # link_skills <dir> — link every core/skills/<name> into dir
 
 # ~/.claude/skills is swept. synced/ holds the claude.ai skills and .trash/ is
 # where Claude Code parks them when syncing is turned off; both belong to
-# Claude Code, not this repo.
+# Claude Code, not this repo. anatomy is a hand-installed, pinned clone of
+# wheresryan22/anatomy (README, Sources), so it stays too.
 skills_claude() {
     mk "$1"
-    sweep_dir "$1" claude/skills "synced .trash"
+    sweep_dir "$1" claude/skills "synced .trash anatomy"
     link_skills "$1"
 }
 
@@ -532,14 +533,24 @@ printf '%sInstalling from %s%s\n' "$B" "$REPO_DIR" "$RST"
 
 # Until 2026-12-10 anatomy and Emil Kowalski's skills were submodules here.
 # Emil's skills are now the plugin emil@emilkowalski from his own marketplace
-# (settings.json). anatomy's author publishes no marketplace, so it stays a
-# local-only skill: core/skills/anatomy is a gitignored clone of his repository,
-# made on the first run and fast-forwarded on every run, then linked like any
-# skill. A pull leaves the old submodule checkouts behind (their .git is a file
-# pointing into .git/modules); they are removed first, and anatomy re-cloned.
-ANATOMY_URL=https://github.com/wheresryan22/anatomy.git
-upstream_skills() {
-    local d a="$REPO_DIR/core/skills/anatomy"
+# (settings.json). anatomy is no longer managed by this repo: it is installed by
+# hand into ~/.claude/skills/anatomy, pinned to a commit (README, Sources), and
+# skills_claude leaves that folder alone. This clears what the old setups left
+# in the repo: the submodule checkouts a pull leaves behind (their .git is a
+# file), and the clone of anatomy that install.sh kept in core/skills/anatomy
+# for a few hours on 2026-12-10. That clone is moved to ~/.claude/skills/anatomy
+# when nothing real is there yet, so the skill keeps working; else removed.
+retire_vendored() {
+    local d a="$REPO_DIR/core/skills/anatomy" dst="$HOME/.claude/skills/anatomy"
+    if [ -d "$a/.git" ] && ! git -C "$REPO_DIR" ls-files --error-unmatch -- core/skills/anatomy >/dev/null 2>&1; then
+        if [ ! -e "$dst" ] || { [ -L "$dst" ] && [ "$(readlink "$dst")" = "$a" ]; }; then
+            say "move the anatomy clone core/skills/anatomy -> $dst (pin it as the README says)"
+            [ "$DRY_RUN" = 1 ] || { mkdir -p "${dst%/*}" && rm -f "$dst" && mv "$a" "$dst"; }
+        else
+            say "remove the anatomy clone core/skills/anatomy ($dst is the installed copy)"
+            [ "$DRY_RUN" = 1 ] || rm -rf "${REPO_DIR:?}/core/skills/anatomy"
+        fi
+    fi
     for d in core/skills/anatomy core/vendor/emilkowalski-skills; do
         [ -f "$REPO_DIR/$d/.git" ] || continue
         git -C "$REPO_DIR" ls-files --error-unmatch -- "$d" >/dev/null 2>&1 && continue
@@ -547,20 +558,9 @@ upstream_skills() {
         [ "$DRY_RUN" = 1 ] || rm -rf "${REPO_DIR:?}/$d"
     done
     [ "$DRY_RUN" = 1 ] || rmdir "$REPO_DIR/core/vendor" 2>/dev/null || true
-    if [ -d "$a/.git" ]; then
-        say "pull anatomy from $ANATOMY_URL"
-        [ "$DRY_RUN" = 1 ] || git -C "$a" pull -q --ff-only ||
-            warn "anatomy did not fast-forward; left as it is (check $a by hand)"
-    elif [ -e "$a" ] || [ -L "$a" ]; then
-        warn "$a is not a git clone; left alone"
-    else
-        say "clone anatomy from $ANATOMY_URL"
-        [ "$DRY_RUN" = 1 ] || git clone -q --depth 1 "$ANATOMY_URL" "$a" ||
-            warn "anatomy clone failed; re-run install.sh when online"
-    fi
 }
 case " ${TOOLS[*]} " in
-    *" claude "*|*" skills "*) upstream_skills ;;
+    *" claude "*|*" skills "*) retire_vendored ;;
 esac
 
 for t in "${TOOLS[@]}"; do

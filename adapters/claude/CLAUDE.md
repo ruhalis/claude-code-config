@@ -29,7 +29,7 @@ Flashing, erasing, resets and commands that move a motor are run by the main ses
 
 ## Pictures
 
-For a diagram, figure or illustration of how something works, use the `anatomy` skill (main session, a fork or `general-purpose`), on Artifact pages too in place of `artifact-diagramming`. Build in the project or the scratchpad, never in the skill's folder (a pinned submodule). Whoever draws the figure runs its build and `--audit` and looks at a snapshot; that is a design round, not a check for `verifier`. Charts of numbers use `dataviz`, parts and assemblies use text-to-cad's `cad` skill, and an answer that needs no picture gets none.
+For a diagram, figure or illustration of how something works, use the `anatomy` skill (main session, a fork or `general-purpose`), on Artifact pages too in place of `artifact-diagramming`. Build in the project or the scratchpad, never in the skill's folder (a pinned clone in `~/.claude/skills/anatomy`). Whoever draws the figure runs its build and `--audit` and looks at a snapshot; that is a design round, not a check for `verifier`. Charts of numbers use `dataviz`, parts and assemblies use text-to-cad's `cad` skill, and an answer that needs no picture gets none.
 
 ## Cloudflare
 
