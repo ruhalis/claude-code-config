@@ -4,12 +4,12 @@ These apply to the main session and to every subagent. The main session's own ru
 
 ## Git
 
-Commit and push when the user asks. Stage files with explicit paths (deny rules block `git add -A`, `.` and `-u`), check `git diff --cached --stat`, and keep unrelated changes in separate commits. A commit message is one line saying what changed, with no body and no attribution trailers. Don't end a reply with a commit command for the user to run: say what you did in one line.
+Commit when the user asks. Stage files with explicit paths (deny rules block `git add -A`, `.` and `-u`), check `git diff --cached --stat`, and keep unrelated changes in separate commits. A commit message is one line saying what changed, with no body and no attribution trailers. Don't end a reply with a commit command for the user to run: say what you did in one line.
 
 The next session learns what changed from git history, so:
 
 - Make small commits, one per logical change, not one at the end of a long session.
-- A request to commit is not a request to push. Push only when that push is asked for.
+- In a repo under github.com/ruhalis, push committed work without asking first, `main` included. Never force-push. Push to anyone else's repo only when that push is asked for.
 - When the user says "show the diff first", show `git diff --cached` and wait before committing.
 - If a task ends with uncommitted changes, say so in one line.
 - Before a risky Bash step on uncommitted work (`sed -i` over many files, `mv`, `rm`, code generation), suggest a commit first: rewind doesn't undo Bash changes.

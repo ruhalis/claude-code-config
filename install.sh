@@ -100,7 +100,11 @@ copy() {  # copy <src> <dst>
 # day (PR #8) before anatomy became a local install. The main-session guard hook
 # was retired on 2026-12-18: its PreToolUse entry is dropped from the live file
 # (other hooks there stay), with the hooks object if nothing else is left in it.
-JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"]) | del(.hooks.PreToolUse[]? | select(any(.hooks[]?; (.command // "") | tostring | test("guard-main-session")))) | if .hooks.PreToolUse? == [] then del(.hooks.PreToolUse) else . end | if .hooks? == {} then del(.hooks) else . end'
+# autoMode merges list by list: the repo's entries first, then the entries only
+# the live file has (/auto-mode-setup and /permissions write there), minus the
+# retired ones. The push rule was retired on 2026-12-18, when pushes to repos
+# under github.com/ruhalis stopped needing a request.
+JQ_SETTINGS='.[0] as $live | .[1] as $repo | (($live * $repo) + ($live | with_entries(select(.key | IN("model","modelSettings","effortLevel"))))) | if (($live.autoMode | type) == "object") and (($repo.autoMode | type) == "object") then .autoMode |= reduce ("environment","allow","soft_deny","hard_deny") as $k (.; if ($live.autoMode[$k] | type) == "array" then .[$k] = (($repo.autoMode[$k] // []) + ($live.autoMode[$k] - ($repo.autoMode[$k] // []) - ["Pushing to a remote needs a request to push in this conversation. A request to commit is not one"])) else . end) else . end | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"]) | del(.hooks.PreToolUse[]? | select(any(.hooks[]?; (.command // "") | tostring | test("guard-main-session")))) | if .hooks.PreToolUse? == [] then del(.hooks.PreToolUse) else . end | if .hooks? == {} then del(.hooks) else . end'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
@@ -109,7 +113,7 @@ JQ_VSCODE='.[0] * .[1]'
 # merge_check <src> <dst> <jq program> — stop unless merge_json can merge src
 # into dst. Run for every merged Claude file before anything is changed. A live
 # file that cannot be merged is never replaced by the repo copy: that would drop
-# the keys only the live file has (model, modelSettings, effortLevel, autoMode).
+# the keys only the live file has (model, modelSettings, effortLevel) and its own autoMode entries.
 merge_check() {
     local src="$1" dst="$2" prog="$3"
     [ -f "$dst" ] && [ ! -L "$dst" ] || return 0   # no live file to lose; merge_json copies
@@ -389,7 +393,7 @@ install_claude() {
     # in place (theme, model, effort, plugins), and a symlink would push that
     # into the repo. The repo wins on the keys it declares; the live file keeps
     # the rest (see merge_json).
-    say "repo keys win; the live file keeps model, modelSettings, effortLevel and autoMode"
+    say "repo keys win; the live file keeps model, modelSettings, effortLevel and its own autoMode entries"
     merge_json "$REPO_DIR/adapters/claude/settings.json" "$dir/settings.json" "$JQ_SETTINGS"
     merge_json "$REPO_DIR/adapters/claude/keybindings.json" "$dir/keybindings.json" "$JQ_KEYBINDINGS"
 }

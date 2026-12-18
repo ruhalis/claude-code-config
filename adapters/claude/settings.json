@@ -219,9 +219,13 @@
       "Source control: github.com/ruhalis and every repo under it. claude-code-config is public; treat the others as private unless the remote shows otherwise",
       "Cloud provider(s): Cloudflare, through the cloudflare plugin's MCP server and wrangler, and RunPod GPU pods"
     ],
+    "allow": [
+      "$defaults",
+      "Pushing commits to any branch, main included, of a repository under github.com/ruhalis needs no request to push: Arlan owns these repos and wants finished work pushed. Force pushes and other history rewrites are not covered"
+    ],
     "soft_deny": [
       "$defaults",
-      "Pushing to a remote needs a request to push in this conversation. A request to commit is not one",
+      "Pushing to a repository outside github.com/ruhalis needs a request to push to that repository in this conversation",
       "Merging a pull request needs an explicit request: Arlan merges his own pull requests",
       "Flashing, erasing or resetting a board, and any command that spins a motor or moves an actuator, needs an explicit request naming the device, because it acts on hardware on the desk",
       "A Cloudflare API write (POST, PUT, PATCH or DELETE through the MCP execute tool) or a wrangler deploy needs an explicit request naming the resource and the account"

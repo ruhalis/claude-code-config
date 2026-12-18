@@ -170,9 +170,10 @@ check "live: every hook command path exists" hook_paths_exist "$LIVE_S"
 check "repo: every hook command path exists" hook_paths_exist "$REPO_S"
 check "repo: autoMode names the source control and keeps the connector rule in hard_deny" \
     jq -e '(.autoMode.environment | any(test("^Source control: github.com/ruhalis"))) and (.autoMode.hard_deny | any(test("disableClaudeAiConnectors")))' "$REPO_S"
-# install.sh keeps a live autoMode (/auto-mode-setup and /permissions write it), so the repo's only seeds it
+# install.sh adds the repo's autoMode entries to the live lists and keeps the live-only ones
+# (/auto-mode-setup and /permissions write them), so the two differ only by those
 if jq -e --slurpfile r "$REPO_S" '.autoMode != $r[0].autoMode' "$LIVE_S" >/dev/null 2>&1; then
-    printf '  NOTE  live autoMode differs from the repo'"'"'s (install.sh keeps the live one); compare with: claude auto-mode config\n'
+    printf '  NOTE  live autoMode differs from the repo'"'"'s (live-only entries, or install.sh not re-run); compare with: claude auto-mode config\n'
 fi
 # A narrow shell allow rule skips auto mode's classifier, even for a destructive argument its
 # prefix didn't anticipate: Bash(git push *) also approves a force push the deny list doesn't
