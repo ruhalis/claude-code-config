@@ -1,0 +1,24 @@
+# Runs scripts/check.sh on every PR and every push to main. Require the "check"
+# jobs in the branch rule for main. No secrets, no deploys, no condition on the
+# job: a skipped job counts as passed. macOS too, because the Mac runs bash 3.2.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash scripts/check.sh

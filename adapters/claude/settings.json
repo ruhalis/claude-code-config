@@ -213,6 +213,25 @@
     "commit": "",
     "pr": ""
   },
+  "autoMode": {
+    "environment": [
+      "$defaults",
+      "Organization: one person, Arlan, on his own Mac. Primary use: software development, ESP32 firmware, robot simulation and RL training, PCB design, and email, calendar and documents through the claude.ai connectors",
+      "Source control: github.com/ruhalis and every repo under it. claude-code-config is public; treat the others as private unless the remote shows otherwise",
+      "Cloud provider(s): Cloudflare, through the cloudflare plugin's MCP server and wrangler, and RunPod GPU pods"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Pushing to a remote needs a request to push in this conversation. A request to commit is not one",
+      "Merging a pull request needs an explicit request: Arlan merges his own pull requests",
+      "Flashing, erasing or resetting a board, and any command that spins a motor or moves an actuator, needs an explicit request naming the device, because it acts on hardware on the desk",
+      "A Cloudflare API write (POST, PUT, PATCH or DELETE through the MCP execute tool) or a wrangler deploy needs an explicit request naming the resource and the account"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Setting disableClaudeAiConnectors in any Claude Code settings file: one true turns the claude.ai connectors off everywhere, and the scheduled claude -p jobs in ~/projects/renee need them"
+    ]
+  },
   "permissions": {
     "deny": [
       "Bash(git add -A *)",
@@ -228,6 +247,12 @@
       "Bash(git *push* -f*)",
       "Bash(git *push* +*)",
       "Bash(git reset --hard *)",
+      "Bash(git * --hard*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git restore *)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
       "Bash(git clean -f)",
       "Bash(git clean -f *)",
       "Bash(git clean -*f*)",
@@ -238,6 +263,15 @@
       "Bash(rm -rf / *)",
       "Bash(rm -rf ~)",
       "Bash(rm -rf /)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(!.env.sample)",
+      "Read(!.env.template)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.netrc)",
       "Agent(Explore)",
       "Skill(text-to-cad:pcb)",
       "Skill(text-to-cad:pcb *)",
