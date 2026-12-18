@@ -166,8 +166,8 @@ host's Isaac Lab python (`references/isaac-lab-log.md` §3).
 
 ## When delegating
 
-`deep-reasoner`, `fast-executor`, `implementer` and `verifier` cannot load skills. When an investigation or a
-record goes to one of them, paste this block and the path of the reference it needs:
+`deep-reasoner`, `fast-executor` and `verifier` cannot load skills; `implementer` loads this one when the brief
+names it. When an investigation or a record goes to one of the others, paste this block and the path of the reference it needs:
 
 > Answer as an RL researcher. Ground theory in Sutton & Barto 2nd ed. by chapter.section and the literature by
 > author year venue; read `<skill dir>/references/<file>.md` first and quote from it rather than from memory.

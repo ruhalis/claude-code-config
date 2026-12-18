@@ -202,7 +202,6 @@
       "effortLevel": "high"
     }
   },
-  "skipWorkflowUsageWarning": true,
   "workflowKeywordTriggerEnabled": false,
   "inputNeededNotifEnabled": true,
   "agentPushNotifEnabled": true,
@@ -302,21 +301,6 @@
       "mcp__plugin_desktop-commander_desktop-commander__set_config_value",
       "mcp__plugin_desktop-commander_desktop-commander__kill_process",
       "mcp__plugin_desktop-commander_desktop-commander__force_terminate"
-    ]
-  },
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/hooks/guard-main-session.sh",
-            "timeout": 10,
-            "onFailure": "block"
-          }
-        ]
-      }
     ]
   }
 }

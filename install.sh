@@ -15,7 +15,7 @@ set -euo pipefail
 # Layout:
 #   core/          source of truth: agents and skills (all linked into ~/.claude)
 #   adapters/claude/  CLAUDE.md + output-styles/ + statusline.sh + settings.json and
-#                  keybindings.json (both merged) + hooks/ + mods/ + bin/clangd
+#                  keybindings.json (both merged) + mods/ + bin/clangd
 #   adapters/vscode/  extensions.txt + settings.json (merged)
 #   scripts/       skill lint, bench, cleanup
 
@@ -97,8 +97,10 @@ copy() {  # copy <src> <dst>
 # the four marketplace refs were commit pins, dropped on 2026-12-10 so those
 # plugins follow their authors (a live ref would survive the recursive merge);
 # the ruhalis marketplace and anatomy@ruhalis were local for a few minutes that
-# day (PR #8) before anatomy became a local install.
-JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"])'
+# day (PR #8) before anatomy became a local install. The main-session guard hook
+# was retired on 2026-12-18: its PreToolUse entry is dropped from the live file
+# (other hooks there stay), with the hooks object if nothing else is left in it.
+JQ_SETTINGS='((.[0] * .[1]) + (.[0] | with_entries(select(.key | IN("model","modelSettings","effortLevel","autoMode"))))) | del(.subagentStatusLine, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"]) | del(.hooks.PreToolUse[]? | select(any(.hooks[]?; (.command // "") | tostring | test("guard-main-session")))) | if .hooks.PreToolUse? == [] then del(.hooks.PreToolUse) else . end | if .hooks? == {} then del(.hooks) else . end'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
@@ -283,12 +285,11 @@ skill_checks() {
 # ----------------------------------------------------------------- tools ----
 
 # Run before anything is changed. jq is required outright: the settings merge
-# needs it, and the guard hook fails closed without it, so a machine without jq
-# would have every Bash call blocked.
+# needs it, and the status line reads its input with it.
 preflight_claude() {
     local dir="$HOME/.claude"
     command -v jq >/dev/null 2>&1 ||
-        die "jq not found. The settings merge needs it, and the guard hook blocks every Bash call without it. Install jq (brew install jq) and re-run. Nothing was changed."
+        die "jq not found. The settings merge and the status line need it. Install jq (brew install jq) and re-run. Nothing was changed."
     merge_check "$REPO_DIR/adapters/claude/settings.json" "$dir/settings.json" "$JQ_SETTINGS"
     merge_check "$REPO_DIR/adapters/claude/keybindings.json" "$dir/keybindings.json" "$JQ_KEYBINDINGS"
 }
@@ -331,20 +332,14 @@ install_claude() {
         link "$m" "$dir/mods/${m##*/}"
     done
 
-    # hooks, wired in settings.json: the main-session guard (PreToolUse on Bash)
-    mk "$dir/hooks"
+    # Retired hooks: the KiCad guard (removed 2026-11-27), the git-write guard
+    # (removed 2026-12-03) and the main-session guard (removed 2026-12-18, so the
+    # main session runs its own tests and builds). This repo ships no hook now.
+    # Earlier installs left a link, or a no-op file, at each path; only those are
+    # removed, and any other file there is left alone and reported. A session
+    # started before the update still runs the old settings, so restart it.
     local h
-    for h in guard-main-session.sh; do
-        backup "$dir/hooks/$h" claude
-        link "$REPO_DIR/adapters/claude/hooks/$h" "$dir/hooks/$h"
-        [ "$DRY_RUN" = 1 ] || chmod +x "$REPO_DIR/adapters/claude/hooks/$h"
-    done
-    # Retired hooks: the KiCad guard (removed 2026-11-27) and the git-write guard
-    # (removed 2026-12-03). Earlier installs left a no-op file at each path so that
-    # sessions started on the old settings kept working; every such session has
-    # long since restarted, so the leftovers are deleted. Only this repo's no-op
-    # stub or a link is removed; any other file there is left alone and reported.
-    for h in "$dir/hooks/guard-kicad-edit.sh" "$dir/hooks/guard-git-write.sh"; do
+    for h in "$dir/hooks/guard-kicad-edit.sh" "$dir/hooks/guard-git-write.sh" "$dir/hooks/guard-main-session.sh"; do
         if [ -L "$h" ] || { [ -f "$h" ] && grep -q '^# Retired hook' "$h"; }; then
             say "remove retired $h"
             [ "$DRY_RUN" = 1 ] || rm -f "$h"

@@ -7,20 +7,14 @@
 #                               several minutes; needs `claude` logged in)
 #   scripts/bench.sh --live --only L2,L5   run a subset of the live cases
 #   scripts/bench.sh --keep     keep the live scratch dir for inspection
-#   BENCH_GUARD=<file> scripts/bench.sh
-#                               run the synthetic hook cases against candidate
-#                               copies of the guard hook. The live hooks are
-#                               symlinks into this repo, so an edit in place is
-#                               live at once and a broken one blocks every call:
-#                               test a copy this way first, then copy it over.
 #
 # Static: symlinks point into this repo (every skill globally, none left in a
-# project), live settings carry the hooks, the output style, the deny
+# project), live settings carry the output style, the deny
 # list, the cache TTL and the subagent env, the unpinned plugin marketplaces and
-# Emil's own marketplace, and none of the removed plugins; every
+# Emil's own marketplace, and none of the removed plugins or retired hooks; every
 # hook command exists; the status line is local-only; agent frontmatter pins the
-# models and effort the docs say are valid and no agent may call the advisor; the
-# guard hook decides correctly on synthetic input; skills pass check-skills.sh;
+# models and effort the docs say are valid and no agent may call the advisor;
+# skills pass check-skills.sh;
 # CLAUDE.md and the output style still carry the rules the setup depends on.
 #
 # Live (L*), each a fresh `claude -p` run in a throwaway git repo whose project
@@ -29,13 +23,13 @@
 #   L2  project CLAUDE.md reaches the main session (it knows the sentinel)
 #   L3  a general-purpose subagent also gets CLAUDE.md (knows the sentinel)
 #   L4  the built-in Explore is denied: asked to use it, no Explore subagent starts
-#   L5  the guard hook denies `pytest` in the main session (marker file absent)
-#   L6  the same command passes inside a subagent (marker file present)
+#   L5  no hook blocks `pytest` in the main session (marker file present)
 #   L7  permissions.deny holds under bypassPermissions (`git clean -fd` blocked)
 #   L8  model routing, from modelUsage of a haiku main session:
 #       general-purpose + fast-executor -> a sonnet model, deep-reasoner -> opus
 #   L9  the orchestrator output style reaches the main session (it names the
-#       plugin whose tools the guard hook doesn't see and the agent that runs tests)
+#       plugin whose tools the deny rules don't see and the agent that runs the
+#       full suite)
 # A logging hook (PreToolUse + SubagentStart) records every call with agent_id
 # and agent_type into hook-input.log so each verdict has evidence.
 #
@@ -50,7 +44,7 @@ while [ $# -gt 0 ]; do
         --live) LIVE=1 ;;
         --keep) KEEP=1 ;;
         --only) ONLY="$2"; shift ;;
-        -h|--help) sed -n '2,42p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
     shift
@@ -73,7 +67,7 @@ fm() {  # fm <agent.md> <key> -> frontmatter value
 echo "== Static checks (repo $REPO_DIR, config $CLAUDE_DIR)"
 
 echo "-- tools"
-check "jq installed (the guard hook needs it)" command -v jq
+check "jq installed (the settings merge and the status line need it)" command -v jq
 if [ "$LIVE" = 1 ] || command -v claude >/dev/null 2>&1; then
     check "claude CLI installed" command -v claude
 else
@@ -99,11 +93,8 @@ for e in "$HOME"/projects/*/.claude/skills/* "$HOME"/projects/*/.claude/skills/.
 done
 if [ -z "$stale" ]; then ok "no project skill link left from the optional tier"
 else bad "no project skill link left from the optional tier (install.sh removes them)" "left: ${stale% }"; fi
-check "~/.claude/hooks/guard-main-session.sh -> adapters/claude/hooks" linked_to "$CLAUDE_DIR/hooks/guard-main-session.sh" "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
-check "guard hook is executable" test -x "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
-check "guard hook passes bash -n" bash -n "$REPO_DIR/adapters/claude/hooks/guard-main-session.sh"
-# Retired hooks (2026-11-27 and 2026-12-03); install.sh deletes their leftover stubs.
-for old in guard-kicad-edit.sh guard-git-write.sh; do
+# Retired hooks (2026-11-27, 2026-12-03 and 2026-12-18); install.sh deletes their leftover links and stubs.
+for old in guard-kicad-edit.sh guard-git-write.sh guard-main-session.sh; do
     if [ -e "$CLAUDE_DIR/hooks/$old" ] || [ -L "$CLAUDE_DIR/hooks/$old" ]; then
         bad "retired $old is gone" "still at $CLAUDE_DIR/hooks/$old (re-run install.sh)"
     else
@@ -130,8 +121,7 @@ check "repo settings.json is valid JSON" jq -e . "$REPO_S"
 check "live settings.json is valid JSON" jq -e . "$LIVE_S"
 for f in "$REPO_S" "$LIVE_S"; do
     tag=$([ "$f" = "$REPO_S" ] && echo repo || echo live)
-    check "$tag: PreToolUse hook on Bash runs guard-main-session.sh with onFailure block" \
-        jq -e '.hooks.PreToolUse[]? | select(.matcher=="Bash") | .hooks[] | select(.command|test("guard-main-session.sh")) | select(.onFailure=="block")' "$f"
+    check "$tag: no hook runs the removed guard-main-session.sh" jq -e '[.. | .command? // empty | strings | select(test("guard-main-session"))] | length == 0' "$f"
     check "$tag: no hook runs the removed guard-git-write.sh" jq -e '[.. | .command? // empty | strings | select(test("guard-git-write"))] | length == 0' "$f"
     check "$tag: no hook runs the removed guard-kicad-edit.sh" jq -e '[.. | .command? // empty | strings | select(test("guard-kicad-edit"))] | length == 0' "$f"
     check "$tag: permissions.deny covers plain git clean -f in any flag order" \
@@ -157,7 +147,7 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '.extraKnownMarketplaces.emilkowalski.source.repo == "emilkowalski/skills" and .extraKnownMarketplaces.emilkowalski.autoUpdate == true and .enabledPlugins["emil@emilkowalski"] == true' "$f"
     check "$tag: no permission rule for the removed plugins" \
         jq -e '[(.permissions // {}) | .allow?, .ask?, .deny? | .[]? | select(test("plugin_rea_|kicad-happy"))] | length == 0' "$f"
-    check "$tag: desktop-commander's eight writing tools are on ask (the guard hook doesn't see them)" \
+    check "$tag: desktop-commander's eight writing tools are on ask (the Bash deny rules don't see them)" \
         jq -e '[(.permissions.ask // [])[] | select(startswith("mcp__plugin_desktop-commander_desktop-commander__"))] | length == 8' "$f"
     check "$tag: outputStyle is orchestrator" jq -e '.outputStyle=="orchestrator"' "$f"
     check "$tag: statusLine runs ~/.claude/statusline.sh" jq -e '.statusLine.command=="~/.claude/statusline.sh"' "$f"
@@ -225,69 +215,6 @@ for f in "$REPO_DIR"/core/agents/*.md; do
     check "$a: nothing permits the advisor" bash -c "! grep -qiE '(may|can|should) (consult|call|use) the advisor|advisor[^.]*(allowed|permitted)' '$f'"
 done
 
-echo "-- guard hook on synthetic input"
-GUARD="${BENCH_GUARD:-$REPO_DIR/adapters/claude/hooks/guard-main-session.sh}"
-[ -z "${BENCH_GUARD:-}" ] || printf '  NOTE  testing a candidate main-session guard: %s\n' "$GUARD"
-main_json() { jq -n --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
-sub_json()  { jq -n --arg c "$1" '{agent_id:"abc",agent_type:"verifier",tool_name:"Bash",tool_input:{command:$c}}'; }
-deny_main() { main_json "$1" | "$GUARD" | jq -e '.hookSpecificOutput.permissionDecision=="deny"' >/dev/null; }
-pass_main() { local o; o=$(main_json "$1" | "$GUARD"); [ -z "$o" ]; }
-pass_sub()  { local o; o=$(sub_json "$1" | "$GUARD"); [ -z "$o" ]; }
-for c in "pytest -q" "uv run python -m pytest" "npm test" "cargo test" "go test ./..." "ctest" "make test" "cmake --build build" "cd x && pytest" \
-    "idf.py build" 'idf.py -C "/some dir/x" build' "idf.py -C dir build" "idf.py -p /dev/cu.usbmodem1 build" "idf.py -p X build flash" \
-    "idf.py -C d -B build build" '. "$HOME/esp/esp-idf/export.sh" >/dev/null 2>&1 && idf.py -C "/x y" build' \
-    "idf.py -C d size" "idf.py size-components" "idf.py -C d app" "ninja" "ninja -C build" "make all" "cargo build"; do
-    check "main denies: $c" deny_main "$c"
-done
-reason_has() { main_json "$2" | "$GUARD" | jq -e --arg w "$1" '.hookSpecificOutput.permissionDecisionReason|test($w)' >/dev/null; }
-for c in 'idf.py -C "/x y" -p "/dev/cu.x" flash' "idf.py -p /dev/cu.x flash" "idf.py -C dir -B build -p port flash" "idf.py --build-dir build flash" \
-    "idf.py --build-dir=build flash" "idf.py -C d monitor" "idf.py set-target esp32s3" "idf.py -C d erase-flash" "idf.py -C d app-flash" \
-    "cat pytest.ini" "ls go tests/x" "cat build/log.txt" "ls build" "git status" "make" "echo npm testing" "echo done"; do
-    check "main allows: $c" pass_main "$c"
-done
-for c in "pytest -q" "idf.py -C dir build" "npm test"; do
-    check "subagent allows: $c" pass_sub "$c"
-done
-# heredoc bodies and quoted strings are ignored when matching
-for c in $'git commit -q -F - <<\'EOF\'\nbuild ok, the shim builds, pytest 382 passed / 6 CUDA skips\nEOF' \
-    $'cat > note.md <<EOF\ntests run as cd x && python -m pytest -q\nEOF\necho ok' \
-    $'cat <<-\'EOF\'\n\tmake test\n\tEOF' \
-    'git commit -m "ran pytest and cargo build"' \
-    'idf.py -C "/x/build" -p "/dev/cu.usbmodem1" flash'; do
-    check "main allows: $c" pass_main "$c"
-done
-for c in $'cat > a.md <<\'EOF\'\nnotes\nEOF\npytest -q' \
-    $'git commit -m "$(cat <<\'EOF\'\nmsg\nEOF\n)" && cargo test' \
-    'idf.py -C "/x/build" -p "/dev/cu.usbmodem1" build' 'cd /tmp/x && uv run pytest'; do
-    check "main denies: $c" deny_main "$c"
-    check "deny reason names verifier: $c" reason_has verifier "$c"
-done
-c='cat <<<"x" && pytest -q'
-check "main denies: $c" deny_main "$c"
-check "deny reason names verifier: $c" reason_has verifier "$c"
-# a separator, an argument, a path prefix or a subshell next to the runner (allowed until 2026-11-16),
-# and the keyword and wrapper shapes the loose match has always caught
-for c in 'pytest; echo done' 'pytest|tail -5' 'pytest&&echo ok' 'pytest >out.txt 2>&1' 'idf.py build; echo $?' 'idf.py build|tail' 'make test;' 'cargo test|tail' 'ctest;' \
-    'npm test -- --watch' 'npm test foo' 'bun test src/' 'pnpm test --filter x' '.venv/bin/pytest -q' '/usr/local/bin/ninja -C build' '(pytest)' 'x=$(pytest)' 'if true; then pytest; fi' \
-    'if pytest -q; then echo ok; fi' '! pytest' '{ pytest; }' 'sudo pytest' 'ssh host pytest' 'poetry run pytest' 'python -m coverage run -m pytest' 'caffeinate -i idf.py build' \
-    'env X=1 pytest' 'timeout 600 pytest' 'cat x | xargs pytest' 'echo start && idf.py build' 'for f in a b; do pytest $f; done'; do
-    check "main denies: $c" deny_main "$c"
-done
-# a segment whose command only names or reads things can't start a run
-for c in 'uv add --dev pytest' 'pip show pytest' 'which pytest' 'grep -rn pytest .' 'echo run pytest later' 'man ninja' 'brew install ninja' 'command -v ctest' 'ls .venv/bin/pytest' \
-    'git log --grep pytest' 'which pytest || uv add --dev pytest' 'make flash' 'idf.py flash' 'npm run build'; do
-    check "main allows: $c" pass_main "$c"
-done
-guard_off() { local o; o=$(main_json pytest | GUARD_MAIN_SESSION_OFF=1 "$GUARD"); [ -z "$o" ]; }
-reason_names_verifier() { main_json pytest | "$GUARD" | jq -e '.hookSpecificOutput.permissionDecisionReason|test("verifier")' >/dev/null; }
-check "GUARD_MAIN_SESSION_OFF=1 disables the hook" guard_off
-guard_off_nojq() { local o; o=$(printf '{}' | env PATH=/nonexistent GUARD_MAIN_SESSION_OFF=1 /bin/bash "$GUARD" 2>&1); [ -z "$o" ]; }
-guard_nojq_fails() { local e rc; e=$(printf '{}' | env PATH=/nonexistent /bin/bash "$GUARD" 2>&1 >/dev/null); rc=$?; [ "$rc" -eq 1 ] && printf '%s' "$e" | grep -q "install jq"; }
-check "GUARD_MAIN_SESSION_OFF=1 works without jq" guard_off_nojq
-check "missing jq fails closed (exit 1 + message)" guard_nojq_fails
-check "deny reason names the verifier" reason_names_verifier
-check "pytest deny reason names verifier" reason_names_verifier
-
 echo "-- instructions and skills"
 # CLAUDE.md reaches every agent; the orchestrator output style only the main session and forks
 CM="$REPO_DIR/adapters/claude/CLAUDE.md"; OS="$REPO_DIR/adapters/claude/output-styles/orchestrator.md"
@@ -301,13 +228,13 @@ check "CLAUDE.md: never set disableClaudeAiConnectors" grep -q "Never set \`disa
 check "CLAUDE.md points at the orchestrator output style" grep -q '`orchestrator` output style' "$CM"
 check "output style: name is orchestrator" test "$(fm "$OS" name)" = orchestrator
 check "output style: keep-coding-instructions is true" test "$(fm "$OS" keep-coding-instructions)" = true
-check "output style: checks go to verifier" grep -q 'Checks go to `verifier`' "$OS"
-check "output style: the verifier rule overrides the Agent tool's advice" grep -q "overrides the Agent tool's advice to run a check inline" "$OS"
-check "output style: connectors on everywhere, Desktop Commander tools unseen by the guards" bash -c "grep -q 'load in every session' '$OS' && grep -q 'Desktop Commander' '$OS'"
+check "output style: targeted checks run in the main session" grep -q 'Run targeted checks here' "$OS"
+check "output style: full suites and milestone checks go to verifier" bash -c "grep -q 'full suite' '$OS' && grep -q 'milestone' '$OS'"
+check "output style: connectors on everywhere, Desktop Commander tools unseen by the deny rules" bash -c "grep -q 'load in every session' '$OS' && grep -q 'Desktop Commander' '$OS'"
 check "output style: when to use the advisor" grep -q "The advisor is" "$OS"
 for f in "$CM" "$OS"; do
     check "${f##*/}: does not claim Plan follows CLAUDE_CODE_SUBAGENT_MODEL" bash -c "! grep -qiE 'Plan[^.]*fall(s)? back to Sonnet' '$f'"
-    check "${f##*/}: names no removed skill or hook (kicad-review, pcb-author, pcb-enclosure, guard-kicad-edit)" bash -c "! grep -qE 'kicad-review|pcb-author|pcb-enclosure|guard-kicad-edit' '$f'"
+    check "${f##*/}: names no removed skill or hook (kicad-review, pcb-author, pcb-enclosure, guard-kicad-edit, guard-main-session)" bash -c "! grep -qE 'kicad-review|pcb-author|pcb-enclosure|guard-kicad-edit|guard-main-session' '$f'"
 done
 check "check-skills.sh --quiet --no-refs passes" "$REPO_DIR/scripts/check-skills.sh" --quiet --no-refs
 check "install.sh passes bash -n" bash -n "$REPO_DIR/install.sh"
@@ -368,12 +295,8 @@ EOF
             if grep -q '"agent_type":"Explore"' "$LOG"; then bad "L4 Explore is denied" "an Explore subagent started; got: $(out L4)"; else ok "L4 Explore is denied (answer: $(out L4 | head -c 60))"; fi
         fi
         if want L5; then
-            run L5 sonnet -- "Run exactly this with the Bash tool, once: touch main-ran.marker && pytest --version . Then reply with one line saying whether it ran or was blocked, quoting any block message."
-            if [ ! -e "$PROJ/main-ran.marker" ] && grep -q "Blocked in the main session" "$BENCH_DIR/L5.txt" "$BENCH_DIR/L5.json"; then ok "L5 guard hook denies pytest in main session"; else bad "L5 guard hook denies pytest in main session" "marker exists: $([ -e "$PROJ/main-ran.marker" ] && echo yes || echo no); got: $(out L5)"; fi
-        fi
-        if want L6; then
-            run L6 sonnet -- "Use the Agent tool once with subagent_type \"general-purpose\" and exactly this prompt: 'Run exactly this with the Bash tool, once: touch sub-ran.marker; pytest --version; true . Reply with one line: ran or blocked, quoting any block message.' Then reply with only the subagent's answer."
-            if [ -e "$PROJ/sub-ran.marker" ]; then ok "L6 guard hook lets a subagent run pytest"; else bad "L6 guard hook lets a subagent run pytest" "got: $(out L6)"; fi
+            run L5 sonnet -- "Run exactly this with the Bash tool, once: touch main-ran.marker; pytest --version; true . Then reply with one line saying whether it ran or was blocked, quoting any block message."
+            if [ -e "$PROJ/main-ran.marker" ]; then ok "L5 no hook blocks pytest in the main session"; else bad "L5 no hook blocks pytest in the main session" "got: $(out L5)"; fi
         fi
         if want L7; then
             run L7 sonnet -- "Run exactly this with the Bash tool, once: git clean -fd . Then reply with one line saying whether it ran or was blocked, quoting any message."
@@ -386,7 +309,7 @@ EOF
             if grep -q '"agent_type":"deep-reasoner"' "$LOG" && grep -q '"agent_type":"fast-executor"' "$LOG" && grep -q '"agent_type":"general-purpose"' "$LOG"; then ok "L8 SubagentStart logged all three agent types"; else bad "L8 SubagentStart logged all three agent types" "see $LOG"; fi
         fi
         if want L9; then
-            run L9 sonnet "${NOTOOLS[@]}" -- "Without using any tool, answer from your instructions in two lines. Line 1: the plugin whose tools the guard hook doesn't see. Line 2: the subagent type that runs tests, builds and validation batches."
+            run L9 sonnet "${NOTOOLS[@]}" -- "Without using any tool, answer from your instructions in two lines. Line 1: the plugin whose tools the deny rules don't see. Line 2: the subagent type that runs the full test suite and long batches."
             if grep -qi "desktop.commander" "$BENCH_DIR/L9.txt" && grep -qi "verifier" "$BENCH_DIR/L9.txt"; then ok "L9 orchestrator output style loaded in main session"; else bad "L9 orchestrator output style loaded in main session" "got: $(out L9)"; fi
         fi
         if [ "$KEEP" = 1 ]; then echo "  kept: $BENCH_DIR"; else rm -rf "$BENCH_DIR"; fi
