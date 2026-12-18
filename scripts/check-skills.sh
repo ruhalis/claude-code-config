@@ -31,9 +31,13 @@
 # and warns, without failing, on __pycache__, *.pyc or .DS_Store inside a skill.
 #
 # Then the skill paths in the *.md files under ~/projects must resolve, since other
-# repos call bundled scripts by those paths (this repo's dated reports/ and
-# research_notes/ are skipped):
-#   - ~/.claude/skills/<name>/<path> in core/skills.
+# repos call bundled scripts by those paths (skipped: this repo's dated reports/ and
+# research_notes/, any backups/ or backup/ folder, and Claude Code's worktrees in
+# .claude/worktrees/, which repeat files the scan already reads):
+#   - ~/.claude/skills/<name>/<path> in core/skills. A skill installed by hand rather
+#     than by this repo (HAND_INSTALLED: anatomy, a pinned clone; README, anatomy)
+#     resolves in ~/.claude/skills/<name> instead, and only its <path> is checked
+#     there; with the skill not installed, its paths are taken as valid.
 #   - a project path .claude/skills/<name>/<path> to a skill in core/skills FAILs
 #     unless the project holds that skill itself: every skill here is installed
 #     globally, so the path is ~/.claude/skills/<name>/<path>. (Until 2026-12-10
@@ -360,13 +364,24 @@ HOME_RE = re.compile(r"(?:(?:^|(?<=[^\w./~-]))(?:~|/Users/[^/]+|/home/[^/]+)|\$H
 PROJ_RE = re.compile(r"(?:^|(?<=[^\w./~-]))((?:~|\$HOME|\$\{HOME\})?/.+)$")
 PRUNE = {".git", "node_modules", ".venv", "venv", "__pycache__", "build", "managed_components"}
 PRUNE_PATHS = {REPO / "reports", REPO / "research_notes"}  # dated notes, not live references
+PRUNE_COPIES = {"backups", "backup"}  # dated copies of files the scan reads in place
+# Global skills this repo does not hold: installed by hand into ~/.claude/skills/<name>.
+HAND_INSTALLED = {"anatomy"}  # a pinned clone of wheresryan22/anatomy (README, anatomy)
+
+
+def pruned(dirpath, d):
+    """True for a folder the reference scan skips."""
+    if d in PRUNE or d in PRUNE_COPIES or Path(dirpath, d) in PRUNE_PATHS:
+        return True
+    # Claude Code's worktrees, <project>/.claude/worktrees/<name>: checkouts of the project
+    return d == "worktrees" and os.path.basename(dirpath) == ".claude"
 
 
 def scan_refs(root, names):
     ok, bad = 0, []
     files = set()
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in PRUNE and Path(dirpath, d) not in PRUNE_PATHS)
+        dirnames[:] = sorted(d for d in dirnames if not pruned(dirpath, d))
         for fn in sorted(filenames):
             if not fn.endswith(".md"):
                 continue
@@ -384,6 +399,14 @@ def scan_refs(root, names):
                         continue
                     at = f"{tilde(p)}:{n} {ref}"
                     if HOME_RE.search(prefix):  # the global skills folder
+                        if name in HAND_INSTALLED and name not in names:
+                            files.add(p)
+                            inst = HOME / ".claude" / "skills" / name
+                            if rest and inst.is_dir() and not (inst / rest).exists():
+                                bad.append(f"{at}: no {rest} in {tilde(inst)}")
+                            else:
+                                ok += 1
+                            continue
                         if name not in names:
                             bad.append(f"{at}: no core/skills/{name}")
                             continue
