@@ -74,7 +74,11 @@ echo "== Static checks (repo $REPO_DIR, config $CLAUDE_DIR)"
 
 echo "-- tools"
 check "jq installed (the guard hook needs it)" command -v jq
-check "claude CLI installed" command -v claude
+if [ "$LIVE" = 1 ] || command -v claude >/dev/null 2>&1; then
+    check "claude CLI installed" command -v claude
+else
+    skip "claude CLI installed" "only the live checks need it"
+fi
 
 echo "-- symlinks from install.sh"
 check "~/.claude/CLAUDE.md -> adapters/claude/CLAUDE.md" linked_to "$CLAUDE_DIR/CLAUDE.md" "$REPO_DIR/adapters/claude/CLAUDE.md"
@@ -134,6 +138,13 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '.permissions.deny as $d | ["Bash(git clean -f)","Bash(git clean -f *)","Bash(git clean -*f*)","Bash(git -C * clean -*f*)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: permissions.deny covers force push, reset --hard, clean -fd, rm -rf / and the sweeping git add forms" \
         jq -e '.permissions.deny as $d | ["Bash(git push --force *)","Bash(git reset --hard *)","Bash(git clean -fd *)","Bash(rm -rf /)","Bash(git add -A *)","Bash(git add --all *)","Bash(git add -u *)","Bash(git add --update *)","Bash(git add .)","Bash(git add . *)"] | all(. as $r | $d | index($r) != null)' "$f"
+    check "$tag: permissions.deny covers the other ways to drop uncommitted work (--hard anywhere, checkout --/., restore, stash drop/clear)" \
+        jq -e '.permissions.deny as $d | ["Bash(git * --hard*)","Bash(git checkout -- *)","Bash(git checkout .)","Bash(git restore *)","Bash(git stash drop*)","Bash(git stash clear*)"] | all(. as $r | $d | index($r) != null)' "$f"
+    check "$tag: permissions.deny keeps .env files and home-folder keys out of Read" \
+        jq -e '.permissions.deny as $d | ["Read(.env)","Read(.env.*)","Read(~/.ssh/**)","Read(~/.aws/**)","Read(~/.config/gh/**)"] | all(. as $r | $d | index($r) != null)' "$f"
+    check "$tag: no settings file sets disableClaudeAiConnectors" jq -e 'has("disableClaudeAiConnectors") | not' "$f"
+    check "$tag: every autoMode list keeps \$defaults (a list without it replaces the built-in rules)" \
+        jq -e '(.autoMode // {}) | [.environment, .allow, .soft_deny, .hard_deny | select(. != null) | index("$defaults") != null] | all' "$f"
     check "$tag: permissions.deny no longer blocks commit or plain push" \
         jq -e '.permissions.deny | (index("Bash(git commit *)") == null) and (index("Bash(git push *)") == null)' "$f"
     check "$tag: permissions.deny keeps text-to-cad's pcb skill out" jq -e '.permissions.deny | index("Skill(text-to-cad:pcb)") != null' "$f"
@@ -167,6 +178,25 @@ hook_paths_exist() {
 }
 check "live: every hook command path exists" hook_paths_exist "$LIVE_S"
 check "repo: every hook command path exists" hook_paths_exist "$REPO_S"
+check "repo: autoMode names the source control and keeps the connector rule in hard_deny" \
+    jq -e '(.autoMode.environment | any(test("^Source control: github.com/ruhalis"))) and (.autoMode.hard_deny | any(test("disableClaudeAiConnectors")))' "$REPO_S"
+# install.sh keeps a live autoMode (/auto-mode-setup and /permissions write it), so the repo's only seeds it
+if jq -e --slurpfile r "$REPO_S" '.autoMode != $r[0].autoMode' "$LIVE_S" >/dev/null 2>&1; then
+    printf '  NOTE  live autoMode differs from the repo'"'"'s (install.sh keeps the live one); compare with: claude auto-mode config\n'
+fi
+# A narrow shell allow rule skips auto mode's classifier, even for a destructive argument its
+# prefix didn't anticipate: Bash(git push *) also approves a force push the deny list doesn't
+# spell out. Listed, not failed: some are deliberate.
+allow_rules=$(for f in "$LIVE_S" "$CLAUDE_DIR/settings.local.json" "$HOME"/projects/*/.claude/settings.local.json "$HOME"/projects/*/.claude/settings.json; do
+    [ -f "$f" ] || continue
+    jq -r --arg f "$(printf '%s' "$f" | sed "s|^$HOME|~|")" '(.permissions.allow // [])[] | select(test("^(Bash|PowerShell)\\(.+\\)$")) | select(. != "Bash(*)") | "\($f): \(.)"' "$f" 2>/dev/null
+done)
+if [ -n "$allow_rules" ]; then
+    printf '  NOTE  %s narrow shell allow rules skip auto mode'"'"'s classifier; remove the ones you no longer need in /permissions:\n' "$(printf '%s\n' "$allow_rules" | wc -l | tr -d ' ')"
+    printf '%s\n' "$allow_rules" | sed 's/^/          /'
+else
+    ok "no narrow shell allow rules bypass auto mode's classifier (live, local and ~/projects settings)"
+fi
 if jq -e 'has("model") or has("autoMode")' "$LIVE_S" >/dev/null; then
     live_only=$(jq -r --slurpfile r "$REPO_S" 'keys - ($r[0]|keys) | join(" ")' "$LIVE_S")
     printf '  NOTE  live-only settings keys (re-merge after any install.sh run): %s\n' "${live_only:-none}"
