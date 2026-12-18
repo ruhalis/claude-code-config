@@ -14,6 +14,10 @@ Stage files with explicit paths (`git add -A`, `.` and `-u` pick up scratch file
 - Work on the thread's own branch and open a pull request; never push to `main`.
 - If a task ends with uncommitted changes, say so in one line.
 
+## Checks
+
+When the repository has `scripts/check.sh`, a task is done when it passes: include its output when you report back. Don't edit the checks or the tests they run to make them pass. If one looks wrong, or you can't reach something it needs, stop and say what's blocking you.
+
 ## Python
 
 Use `uv` for all Python (`uv run`, `uv add`, `uvx`, `uv run --with` for a one-off), because each repo keeps one `.venv` at its root. Turn a `pip install` step in a skill into `uv run --with`. Toolchains that ship their own Python keep it (ESP-IDF, Isaac Sim and Lab), a repo already on another tool stays on it, and stdlib-only scripts bundled with a skill run with plain `python3`.
