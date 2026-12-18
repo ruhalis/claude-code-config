@@ -33,12 +33,12 @@ For a diagram, figure or illustration of how something works, use the `anatomy` 
 
 ## Cloudflare
 
-Use the cloudflare plugin's MCP server, not `curl` with a token or the dashboard: `docs` for documentation, `search` then `execute` for API calls, `whoami` before the first change, and the matching Cloudflare skill when one covers the job. `wrangler` builds and deploys a project from its source tree. A GET is fine; a POST, PUT, PATCH, DELETE or `wrangler deploy` needs the user's go-ahead with the resource and account named, so subagents make no writes.
+Use the cloudflare plugin's MCP server, not `curl` with a token or the dashboard: `docs` for documentation, `search` then `execute` for API calls, `whoami` before the first change, and the matching Cloudflare skill when one covers the job. `wrangler` builds and deploys a project from its source tree. Writes and deploys need the user's go-ahead (auto mode enforces it), so subagents make none.
 
 ## Advisor
 
-Subagents don't call the advisor tool: each call re-reads the whole transcript uncached at Fable rates, and the orchestrator reviews the report anyway.
+Subagents don't call the advisor tool: each call re-reads the whole transcript uncached, and the orchestrator reviews the report anyway.
 
 ## Settings
 
-Never set `disableClaudeAiConnectors` in a settings file: one `true` wins everywhere, and the scheduled `claude -p` jobs in `~/projects/renee` read mail, calendar and Linear through those connectors.
+Never set `disableClaudeAiConnectors` in a settings file: one `true` wins everywhere and cuts off the connectors the scheduled jobs in `~/projects/renee` use.

@@ -81,7 +81,7 @@ The Diode files are Diode's own agent skills, copied verbatim (MIT, `references/
 ## Who runs what
 
 - **Authoring rounds** (writing Zener, regenerating, placing, routing, looking at renders) are design iteration: the Fable agent doing the design runs them and looks at the result.
-- **Gate runs** whose result is pass or fail (`erc_drc.sh`, `pin_diff.py`, `parts_check.py`, `fab_export.sh`, `selftest.sh`) go to `verifier` from the main session, with `${CLAUDE_SKILL_DIR}/delegate.md` named in the brief.
+- **Gate runs** whose result is pass or fail (`erc_drc.sh`, `pin_diff.py`, `parts_check.py`, `fab_export.sh`, `selftest.sh`) run in the main session, or go to `verifier` with `${CLAUDE_SKILL_DIR}/delegate.md` named in the brief when their output is long or several run as a batch.
 - **The datasheet review** at gate 3 goes to a reviewer in a fresh context that has not seen the author's reasoning: `deep-reasoner`, briefed with `${CLAUDE_SKILL_DIR}/delegate.md`. It is a different model from the same maker, which is weaker independence than a reviewer from another maker; if the user has one, its findings go into the same table.
 - **Defect ledger.** Append every defect to the project's ledger (aquila: `hardware/DEFECTS.md`) as `date | board | gate that caught it | defect | fix`, including what the fab's checks and the bench find later. It is the only record of which gates earn their cost.
 
