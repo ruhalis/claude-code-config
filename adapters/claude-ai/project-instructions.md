@@ -36,7 +36,7 @@ When the user asks for a diagram, figure or illustration of how something works,
 
 ## Delegation
 
-The `ruhalis-core` agents are for focused side work: `deep-reasoner` for a hard, self-contained question, `implementer` for a specified part that needs judgment, `fast-executor` for mechanical edits, `verifier` to run tests and checks and report pass/fail with the decisive lines. Subagents don't call the advisor tool.
+The `ruhalis-core` agents are for focused side work: `deep-reasoner` for a hard, self-contained question, `implementer` for a specified part that needs judgment, `fast-executor` for mechanical edits, `verifier` to run tests and checks and report pass/fail with the decisive lines.
 
 ## Settings
 
