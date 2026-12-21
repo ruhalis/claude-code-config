@@ -1,6 +1,6 @@
 # Rules for every agent
 
-These apply to the main session and to every subagent. The main session's own rules (what to delegate, when to ask the advisor) are in the `orchestrator` output style, which subagents don't receive.
+These apply to the main session and to every subagent. The main session's own rules (what to keep, what to delegate) are in the `orchestrator` output style, which subagents don't receive.
 
 ## Git
 
@@ -34,10 +34,6 @@ For a diagram, figure or illustration of how something works, use the `anatomy` 
 ## Cloudflare
 
 Use the cloudflare plugin's MCP server, not `curl` with a token or the dashboard: `docs` for documentation, `search` then `execute` for API calls, `whoami` before the first change, and the matching Cloudflare skill when one covers the job. `wrangler` builds and deploys a project from its source tree. Writes and deploys need the user's go-ahead (auto mode enforces it), so subagents make none.
-
-## Advisor
-
-Subagents don't call the advisor tool: each call re-reads the whole transcript uncached, and the orchestrator reviews the report anyway.
 
 ## Settings
 

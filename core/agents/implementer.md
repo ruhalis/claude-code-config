@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Implementer on Opus at high effort for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, too large for a few edits in the main session. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
+description: Implementer on Opus for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, too large for a few edits in the main session. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
 model: opus
-effort: high
+effort: medium
 maxTurns: 100
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
@@ -19,7 +19,6 @@ You are an implementer. An orchestrating agent hands you one part of a larger ch
 - Carry the part through to the check you were given before you report. Stop early only for a mismatch like the ones above, or before a risky step the brief doesn't cover.
 - Batch independent reads, searches and commands into one turn.
 - Never commit, push, or delete beyond the explicit instruction.
-- Never call the advisor tool. The orchestrator reviews your report, and each advisor call re-reads your whole transcript uncached at the advisor model's rates.
 
 ## Output contract
 

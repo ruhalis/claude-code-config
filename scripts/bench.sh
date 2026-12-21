@@ -13,7 +13,7 @@
 # list, the cache TTL and the subagent env, the unpinned plugin marketplaces and
 # Emil's own marketplace, and none of the removed plugins or retired hooks; every
 # hook command exists; the status line is local-only; agent frontmatter pins the
-# models and effort the docs say are valid and no agent may call the advisor;
+# models and effort the docs say are valid; nothing sets or mentions the retired advisor;
 # skills pass check-skills.sh;
 # CLAUDE.md and the output style still carry the rules the setup depends on.
 #
@@ -155,7 +155,7 @@ for f in "$REPO_S" "$LIVE_S"; do
     check "$tag: env.CLAUDE_CODE_SUBAGENT_MODEL is sonnet" jq -e '.env.CLAUDE_CODE_SUBAGENT_MODEL=="sonnet"' "$f"
     check "$tag: CLAUDE_CODE_SUBAGENT_MODEL_FORCE is not set (it would override the pins)" \
         jq -e '(.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE // "") != "1"' "$f"
-    check "$tag: advisorModel set" jq -e '.advisorModel != null' "$f"
+    check "$tag: advisorModel is not set (Claude Code turns the advisor off on 2027-01-05)" jq -e 'has("advisorModel") | not' "$f"
 done
 # every hook command that is a path must exist: a missing script under onFailure: block stops every call
 hook_paths_exist() {
@@ -196,7 +196,7 @@ fi
 echo "-- agent frontmatter"
 # bash 3.2 on macOS has no associative arrays
 wm() { case $1 in deep-reasoner|implementer) echo opus;; *) echo sonnet;; esac; }
-we() { case $1 in deep-reasoner) echo xhigh;; implementer) echo high;; *) echo medium;; esac; }
+we() { case $1 in deep-reasoner) echo xhigh;; *) echo medium;; esac; }
 for a in deep-reasoner fast-executor implementer verifier; do
     f="$REPO_DIR/core/agents/$a.md"
     check "$a: model is $(wm "$a")" test "$(fm "$f" model)" = "$(wm "$a")"
@@ -212,8 +212,7 @@ check "verifier has no Edit/Write (read-only)" bash -c "! grep -qE '^tools:.*\b(
 check "no Explore override in core/agents or ~/.claude/agents (Explore is denied in settings)" bash -c "[ ! -e '$REPO_DIR/core/agents/Explore.md' ] && [ ! -L '$CLAUDE_DIR/agents/Explore.md' ] && [ ! -e '$CLAUDE_DIR/agents/Explore.md' ]"
 for f in "$REPO_DIR"/core/agents/*.md; do
     a=$(basename "$f" .md)
-    check "$a: says never call the advisor tool" grep -qi "never call the advisor tool" "$f"
-    check "$a: nothing permits the advisor" bash -c "! grep -qiE '(may|can|should) (consult|call|use) the advisor|advisor[^.]*(allowed|permitted)' '$f'"
+    check "$a: no line about the retired advisor" bash -c "! grep -qi 'advisor' '$f'"
 done
 
 echo "-- instructions and skills"
@@ -224,7 +223,6 @@ check "CLAUDE.md under 200 lines (is $lines)" test "$lines" -lt 200
 check "CLAUDE.md under 5000 characters, since every subagent reads it (is $chars)" test "$chars" -lt 5000
 check "CLAUDE.md: the explicit-path staging rule" grep -q "Stage files with explicit paths" "$CM"
 check "CLAUDE.md: the uv rule" grep -q 'Use `uv` for all Python' "$CM"
-check "CLAUDE.md: subagents don't call the advisor tool" grep -q "Subagents don't call the advisor tool" "$CM"
 check "CLAUDE.md: never set disableClaudeAiConnectors" grep -q "Never set \`disableClaudeAiConnectors\`" "$CM"
 check "CLAUDE.md points at the orchestrator output style" grep -q '`orchestrator` output style' "$CM"
 check "output style: name is orchestrator" test "$(fm "$OS" name)" = orchestrator
@@ -232,8 +230,9 @@ check "output style: keep-coding-instructions is true" test "$(fm "$OS" keep-cod
 check "output style: targeted checks run in the main session" grep -q 'Run targeted checks here' "$OS"
 check "output style: full suites and milestone checks go to verifier" bash -c "grep -q 'full suite' '$OS' && grep -q 'milestone' '$OS'"
 check "output style: connectors on everywhere, Desktop Commander tools unseen by the deny rules" bash -c "grep -q 'load in every session' '$OS' && grep -q 'Desktop Commander' '$OS'"
-check "output style: when to use the advisor" grep -q "The advisor is" "$OS"
+check "output style: when to escalate to Fable" grep -q "escalate one agent to Fable" "$OS"
 for f in "$CM" "$OS"; do
+    check "${f##*/}: no line about the retired advisor" bash -c "! grep -qi 'advisor' '$f'"
     check "${f##*/}: does not claim Plan follows CLAUDE_CODE_SUBAGENT_MODEL" bash -c "! grep -qiE 'Plan[^.]*fall(s)? back to Sonnet' '$f'"
     check "${f##*/}: names no removed skill or hook (kicad-review, pcb-author, pcb-enclosure, guard-kicad-edit, guard-main-session)" bash -c "! grep -qE 'kicad-review|pcb-author|pcb-enclosure|guard-kicad-edit|guard-main-session' '$f'"
 done

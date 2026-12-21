@@ -192,10 +192,9 @@
     { "serverName": "plugin:productivity:google calendar" },
     { "serverName": "plugin:productivity:gmail" }
   ],
-  "advisorModel": "fable",
   "skillListingBudgetFraction": 0.02,
   "modelSettings": {
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "effortLevel": "medium"
     },
     "claude-fable-5-2": {
