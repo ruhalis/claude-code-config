@@ -196,7 +196,7 @@ fi
 echo "-- agent frontmatter"
 # bash 3.2 on macOS has no associative arrays
 wm() { case $1 in deep-reasoner|implementer) echo opus;; *) echo sonnet;; esac; }
-we() { case $1 in deep-reasoner) echo xhigh;; implementer) echo high;; *) echo medium;; esac; }
+we() { case $1 in deep-reasoner) echo xhigh;; *) echo medium;; esac; }
 for a in deep-reasoner fast-executor implementer verifier; do
     f="$REPO_DIR/core/agents/$a.md"
     check "$a: model is $(wm "$a")" test "$(fm "$f" model)" = "$(wm "$a")"

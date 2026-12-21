@@ -1,8 +1,8 @@
 ---
 name: implementer
-description: Implementer on Opus at high effort for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, too large for a few edits in the main session. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
+description: Implementer on Opus for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, too large for a few edits in the main session. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
 model: opus
-effort: high
+effort: medium
 maxTurns: 100
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
