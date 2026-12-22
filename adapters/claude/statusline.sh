@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Claude Code status line, in the layout and colours of the third-party script it replaced:
-#   Model (effort) | dir@branch (+12 -3) | 129k/1m (12%) | 5h 29% @20:00 | 7d 64% @Thu Apr 23, 21:00 | v2.1.332
+#   Model (effort) | dir@branch (+12 -3) | 129k/1m (35% to compact) | 5h 29% @20:00 | 7d 64% @Thu Apr 23, 21:00 | v2.1.332
 # It reads only the JSON Claude Code pipes to stdin (code.claude.com/docs/en/statusline): no network
 # and no credentials. That is why the old "extra" spend segment is gone: it came from a usage
 # request made with the login token. rate_limits arrives on subscription logins after the first
 # reply and each window can be missing, so a segment is printed only when its value is there.
 input=$(cat)
 us=$'\x1f'   # not whitespace, so read keeps empty fields
-IFS=$us read -r model effort cwd used size h5 h5r d7 d7r ver < <(jq -r --arg s "$us" '
+IFS=$us read -r model effort cwd used size full h5 h5r d7 d7r ver < <(jq -r --arg s "$us" '
     def n: if . == null then "" else floor | tostring end;
     [ .model.display_name // "Claude", .effort.level // "", .cwd // "",
       (.context_window.current_usage | if . == null then 0 else
           (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0) end | n),
-      (.context_window.context_window_size | n),
+      (.context_window.context_window_size | n), (.context_window.used_percentage | n),
       (.rate_limits.five_hour.used_percentage | n), (.rate_limits.five_hour.resets_at | n),
       (.rate_limits.seven_day.used_percentage | n), (.rate_limits.seven_day.resets_at | n),
       .version // "" ] | join($s)' <<<"$input" 2>/dev/null)
@@ -41,7 +41,13 @@ if [ -n "$cwd" ]; then
         [ -z "$stat" ] || out+=" $dim($R$green${stat% *}$R $red${stat#* }$R$dim)$R"
     fi
 fi
-[ "${size:-0}" -gt 0 ] 2>/dev/null && out+="$bar$orange$(tok "$used")/$(tok "$size")$R $dim($R$green$(( used * 100 / size ))%$R$dim)$R"
+# used_percentage counts against the auto-compact window (about 367k of 1m by default), so it says how
+# close compaction is; the label appears when that differs from the share of the whole window.
+if [ "${size:-0}" -gt 0 ] 2>/dev/null; then
+    share=$(( used * 100 / size )); full=${full:-$share}; to=""
+    [ $(( full - share )) -le 1 ] || to=" to compact"
+    out+="$bar$orange$(tok "$used")/$(tok "$size")$R $dim($R$(heat "$full")$full%$R$dim$to)$R"
+fi
 [ -z "$h5" ] || out+="$bar${white}5h$R $(heat "$h5")$h5%$R${h5r:+ $dim@$(when "$h5r" %H:%M)$R}"
 [ -z "$d7" ] || out+="$bar${white}7d$R $(heat "$d7")$d7%$R${d7r:+ $dim@$(when "$d7r" '%a %b %-d, %H:%M')$R}"
 [ -z "$ver" ] || out+="$bar${orange}v$ver$R"
