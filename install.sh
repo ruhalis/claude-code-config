@@ -90,10 +90,13 @@ copy() {  # copy <src> <dst>
 
 # jq programs for merge_json; input is `jq -s live repo`.
 # Settings: repo wins recursively (arrays are replaced); live-only keys survive;
-# the four keys Claude Code writes itself keep their live value when live has them.
+# model and effortLevel, which Claude Code writes itself, keep their live value;
+# modelSettings merges per model, live winning, so a model only the repo names
+# is added to a file that already has other models.
 # Retired keys are deleted last: the merge alone would keep a key the repo no
 # longer declares. subagentStatusLine is deprecated in favour of mods (agent-rows);
 # advisorModel went on 2026-12-21: Claude Code turns the advisor off on 2027-01-05;
+# skipAutoPermissionPrompt went on 2026-12-22: it does nothing since 2.1.353;
 # the plugins and marketplaces listed were removed from the setup on 2026-11-27;
 # the four marketplace refs were commit pins, dropped on 2026-12-10 so those
 # plugins follow their authors (a live ref would survive the recursive merge);
@@ -105,7 +108,7 @@ copy() {  # copy <src> <dst>
 # the live file has (/auto-mode-setup and /permissions write there), minus the
 # retired ones. The push rule was retired on 2026-12-18, when pushes to repos
 # under github.com/ruhalis stopped needing a request.
-JQ_SETTINGS='.[0] as $live | .[1] as $repo | (($live * $repo) + ($live | with_entries(select(.key | IN("model","modelSettings","effortLevel"))))) | if (($live.autoMode | type) == "object") and (($repo.autoMode | type) == "object") then .autoMode |= reduce ("environment","allow","soft_deny","hard_deny") as $k (.; if ($live.autoMode[$k] | type) == "array" then .[$k] = (($repo.autoMode[$k] // []) + ($live.autoMode[$k] - ($repo.autoMode[$k] // []) - ["Pushing to a remote needs a request to push in this conversation. A request to commit is not one"])) else . end) else . end | del(.subagentStatusLine, .advisorModel, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"]) | del(.hooks.PreToolUse[]? | select(any(.hooks[]?; (.command // "") | tostring | test("guard-main-session")))) | if .hooks.PreToolUse? == [] then del(.hooks.PreToolUse) else . end | if .hooks? == {} then del(.hooks) else . end'
+JQ_SETTINGS='.[0] as $live | .[1] as $repo | (($live * $repo) + ($live | with_entries(select(.key | IN("model","effortLevel")))) + {modelSettings: (($repo.modelSettings // {}) * ($live.modelSettings // {}))}) | if (($live.autoMode | type) == "object") and (($repo.autoMode | type) == "object") then .autoMode |= reduce ("environment","allow","soft_deny","hard_deny") as $k (.; if ($live.autoMode[$k] | type) == "array" then .[$k] = (($repo.autoMode[$k] // []) + ($live.autoMode[$k] - ($repo.autoMode[$k] // []) - ["Pushing to a remote needs a request to push in this conversation. A request to commit is not one"])) else . end) else . end | del(.subagentStatusLine, .advisorModel, .skipAutoPermissionPrompt, .enabledPlugins["kicad-happy@kicad-happy"], .enabledPlugins["rea@rea"], .extraKnownMarketplaces["kicad-happy"], .extraKnownMarketplaces["rea"], .extraKnownMarketplaces["cloudflare"].source.ref, .extraKnownMarketplaces["impeccable"].source.ref, .extraKnownMarketplaces["taste-skill"].source.ref, .extraKnownMarketplaces["runpod"].source.ref, .enabledPlugins["anatomy@ruhalis"], .enabledPlugins["ruhalis-core@ruhalis"], .extraKnownMarketplaces["ruhalis"]) | del(.hooks.PreToolUse[]? | select(any(.hooks[]?; (.command // "") | tostring | test("guard-main-session")))) | if .hooks.PreToolUse? == [] then del(.hooks.PreToolUse) else . end | if .hooks? == {} then del(.hooks) else . end'
 # Keybindings: per context, live blocks then repo blocks, repo winning per key.
 JQ_KEYBINDINGS='(.[0] * .[1]) + {bindings: ((((.[0].bindings // []) + (.[1].bindings // [])) | group_by(.context)) | map({context: .[0].context, bindings: (map(.bindings) | add)}))}'
 # VS Code settings: repo wins on the keys it declares; every live-only key survives.
@@ -394,7 +397,7 @@ install_claude() {
     # in place (theme, model, effort, plugins), and a symlink would push that
     # into the repo. The repo wins on the keys it declares; the live file keeps
     # the rest (see merge_json).
-    say "repo keys win; the live file keeps model, modelSettings, effortLevel and its own autoMode entries"
+    say "repo keys win; the live file keeps model, effortLevel, its saved modelSettings levels and its own autoMode entries"
     merge_json "$REPO_DIR/adapters/claude/settings.json" "$dir/settings.json" "$JQ_SETTINGS"
     merge_json "$REPO_DIR/adapters/claude/keybindings.json" "$dir/keybindings.json" "$JQ_KEYBINDINGS"
 }

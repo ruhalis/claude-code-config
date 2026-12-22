@@ -1,6 +1,6 @@
 ---
 name: implementer
-description: Implementer on Opus for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, too large for a few edits in the main session. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
+description: Implementer on Opus for a specified part that still needs judgment - a module, a feature slice or a diagnosed fix with its own set of files, a spec and a check, that can be built while other work goes on. Not for the one part the main session would otherwise do next. Give it the goal and why it matters, the files it owns, the interfaces and constraints, and the check that proves it done; it makes the local design choices, writes the code and its targeted tests, runs them, and reports what it decided. Not for mechanical or patterned edits (fast-executor), root-cause investigation or planning (deep-reasoner), or running the full suite (verifier).
 model: opus
 effort: medium
 maxTurns: 100

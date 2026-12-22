@@ -83,7 +83,7 @@ Read-only rules: never log in, open cart/checkout/account/order pages, add to ca
 Read listings with `python3 "${CLAUDE_SKILL_DIR}/scripts/listing.py" page <url>` (Kaspi: `kaspi <id> --city <city id>`). Use the browser only for stores the script reports blocked or that are browser-only: <list or "none">. If you have no browser tools, return those URLs unread.
 For each candidate return one row: store, seller, title, url, price, currency, shipping cost to KZ (or "unknown"), stock, delivery estimate and its source, spec check against each hard spec (pass/fail/unknown with the source), seller rating and reviews, risks (clone, restriction, used), checked-at time.
 Also return: stores that refuse Kazakhstan or the item, with the policy link; stores that blocked you.
-Report as a JSON array of rows plus those two lists, under 500 words. No recommendations; the main session compares.
+Report as a JSON array of rows plus those two lists, with no other prose. Include every candidate that meets the hard specs or fails only one. No recommendations; the main session compares.
 ```
 
 ## Comparison page

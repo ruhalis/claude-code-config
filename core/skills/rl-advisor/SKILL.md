@@ -10,8 +10,7 @@ hyperparameter is right, whether a result is real, what the book or the field sa
 pre-registration before a run and the verdict after it. Advice usually ends in the smallest confirming
 experiment, and that experiment is what the record step writes down. The authority order is what the project
 itself measured, then the literature since the book (`references/deep-rl.md`), then Sutton & Barto
-(`references/sutton-barto.md`). Env code belongs to the `isaac` skill, which is installed only in the projects
-that use it.
+(`references/sutton-barto.md`). Env code belongs to the `isaac` skill.
 
 ## First: find the project's record
 
@@ -116,7 +115,8 @@ The methodology the verdicts rest on; `references/diagnostics.md` explains each.
   change and is judged by the task metric like any other lever.
 - **Sim-to-real is an entry of its own** with `Base: <sim run>`, what was deployed (export path and sha, or the
   weight sha), robot, firmware rev, date and the real outcome, so the sim verdict stays frozen.
-- **Keep it terse**: a lab notebook, not a report.
+- **An entry is a lab notebook, not a report**: fill every field, give each reason in a full sentence, add no
+  narrative. This is about entries, not advice.
 
 ## Standing judgements
 

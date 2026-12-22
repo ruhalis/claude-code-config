@@ -84,7 +84,7 @@ Without a `## Boards` section, 2 and 3 still work; ask the user for whatever is 
 
 Building is free. **Flashing is not.** Flash only when the user asked for it in this message ("flash it", "upload", "put it on the board"), and only to a port resolved in step 1. A request to build, fix or debug does not include flashing. This covers every route that writes the chip: the `idf.py` flash targets, esptool, and a monitor's `flash` command. Close any monitor on the port first.
 
-A board wired to ESCs, motor drivers or actuators has two more rules: no flash and no `serial_tail.py --reset` until the user has confirmed motor power is disconnected, and a console command that spins a motor or moves an actuator is the user's to send, unless the project links the optional `motor-bench` skill and its checks pass.
+A board wired to ESCs, motor drivers or actuators has two more rules: no flash and no `serial_tail.py --reset` until the user has confirmed motor power is disconnected, and a console command that spins a motor or moves an actuator is the user's to send, unless the `motor-bench` skill is loaded and its checks pass.
 
 Before flashing, check the build for eFuse burns on boot (Fixed decisions). The pattern holds every `sdkconfig` key that makes IDF v5.5 burn an eFuse at boot or on update: secure boot, signed apps, flash and NVS encryption, app anti-rollback, the ROM console and ROM log, the ECC and ECDSA modes. It must print nothing unless the user has confirmed the burn. It does not see project code that calls `esp_efuse_write*`; such a call needs the same confirmation.
 

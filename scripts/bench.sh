@@ -112,6 +112,8 @@ one_line() { local o; o=$(printf '%s' "$1" | "$SL"); [ -n "$o" ] && [ "$(printf 
 now=$(date +%s)
 SL_JSON=$(jq -nc --arg cwd "$REPO_DIR" --argjson t "$now" '{model:{display_name:"Opus"},effort:{level:"high"},cwd:$cwd,context_window:{used_percentage:42.7},rate_limits:{five_hour:{used_percentage:12,resets_at:($t+3600)},seven_day:{used_percentage:30.2,resets_at:($t+86400)}}}')
 check "status line prints one line for a full sample" one_line "$SL_JSON"
+check "status line shows how close compaction is when the auto-compact window is smaller than the context window" \
+    bash -c "printf '%s' '{\"context_window\":{\"context_window_size\":1000000,\"used_percentage\":90,\"current_usage\":{\"input_tokens\":330000}}}' | '$SL' | grep -q 'to compact'"
 check "status line prints one line for {}" one_line '{}'
 check "status line makes no network call and reads no credential (no curl, security, oauth)" bash -c "! grep -qiE 'curl|security |oauth' '$SL'"
 
@@ -128,10 +130,10 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '.permissions.deny as $d | ["Bash(git clean -f)","Bash(git clean -f *)","Bash(git clean -*f*)","Bash(git -C * clean -*f*)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: permissions.deny covers force push, reset --hard, clean -fd, rm -rf / and the sweeping git add forms" \
         jq -e '.permissions.deny as $d | ["Bash(git push --force *)","Bash(git reset --hard *)","Bash(git clean -fd *)","Bash(rm -rf /)","Bash(git add -A *)","Bash(git add --all *)","Bash(git add -u *)","Bash(git add --update *)","Bash(git add .)","Bash(git add . *)"] | all(. as $r | $d | index($r) != null)' "$f"
-    check "$tag: permissions.deny covers the other ways to drop uncommitted work (--hard anywhere, checkout --/., restore, stash drop/clear)" \
-        jq -e '.permissions.deny as $d | ["Bash(git * --hard*)","Bash(git checkout -- *)","Bash(git checkout .)","Bash(git restore *)","Bash(git stash drop*)","Bash(git stash clear*)"] | all(. as $r | $d | index($r) != null)' "$f"
+    check "$tag: permissions.deny covers the other ways to drop uncommitted work (--hard anywhere, checkout --/./-f, switch -f, restore, stash drop/clear)" \
+        jq -e '.permissions.deny as $d | ["Bash(git * --hard*)","Bash(git checkout -- *)","Bash(git checkout .)","Bash(git checkout * -- *)","Bash(git checkout -f*)","Bash(git switch -f*)","Bash(git switch --discard-changes*)","Bash(git restore *)","Bash(git stash drop*)","Bash(git stash clear*)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: permissions.deny keeps .env files and home-folder keys out of Read" \
-        jq -e '.permissions.deny as $d | ["Read(.env)","Read(.env.*)","Read(~/.ssh/**)","Read(~/.aws/**)","Read(~/.config/gh/**)"] | all(. as $r | $d | index($r) != null)' "$f"
+        jq -e '.permissions.deny as $d | ["Read(.env)","Read(.env.*)","Read(~/**/.env)","Read(~/.ssh/**)","Read(~/.aws/**)","Read(~/.config/gh/**)"] | all(. as $r | $d | index($r) != null)' "$f"
     check "$tag: no settings file sets disableClaudeAiConnectors" jq -e 'has("disableClaudeAiConnectors") | not' "$f"
     check "$tag: every autoMode list keeps \$defaults (a list without it replaces the built-in rules)" \
         jq -e '(.autoMode // {}) | [.environment, .allow, .soft_deny, .hard_deny | select(. != null) | index("$defaults") != null] | all' "$f"
@@ -157,6 +159,11 @@ for f in "$REPO_S" "$LIVE_S"; do
         jq -e '(.env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE // "") != "1"' "$f"
     check "$tag: advisorModel is not set (Claude Code turns the advisor off on 2027-01-05)" jq -e 'has("advisorModel") | not' "$f"
 done
+# These outrank the repo: the variable overrides every agent's effort, and a full model ID or an
+# ANTHROPIC_DEFAULT_*_MODEL keeps a session on an old version when the aliases move on.
+check "live: env.CLAUDE_CODE_EFFORT_LEVEL is not set (it would override the agents' effort)" jq -e '.env.CLAUDE_CODE_EFFORT_LEVEL == null' "$LIVE_S"
+pins=$(jq -r '((.model // "") | select(test("^claude-")) | "model=" + .), (.env // {} | to_entries[] | select(.key | test("^ANTHROPIC_DEFAULT_.*_MODEL$")) | "\(.key)=\(.value)")' "$LIVE_S" 2>/dev/null | tr '\n' ' ')
+[ -z "$pins" ] || printf '  NOTE  live settings pin a model version, so opus or sonnet may not mean the newest one: %s\n' "$pins"
 # every hook command that is a path must exist: a missing script under onFailure: block stops every call
 hook_paths_exist() {
     local c miss=""
