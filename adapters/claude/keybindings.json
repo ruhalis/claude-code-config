@@ -56,8 +56,8 @@
     {
       "context": "Confirmation",
       "bindings": {
-        "y": "confirm:yes",
-        "n": "confirm:no",
+        "y": null,
+        "n": null,
         "enter": "confirm:yes",
         "escape": "confirm:no",
         "up": "confirm:previous",
