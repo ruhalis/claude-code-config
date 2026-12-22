@@ -4,7 +4,7 @@ Design mode. The rules in `SKILL.md` apply to every step. Where the project's de
 
 ## 0. Preconditions
 
-- The session is on Claude Fable 5.2 or later at `high` effort.
+- The session is on Claude Opus 5.6 or Fable 5.2, or later, at `high` effort or above.
 - `pcb --version`, recorded in the round's notes. A version newer than the one the design note names: read Diode's changelog for the releases in between before any write. Missing `pcb`: stop and give the user the install command; do not install it.
 - `bash ~/.claude/skills/pcb-design/scripts/check_kicad.sh` exits 0.
 - `export KICAD_CLI=/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli` in the same Bash call as every `pcb` command that needs KiCad; `kicad-cli` is not on `PATH`.
